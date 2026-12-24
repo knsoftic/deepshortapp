@@ -34,7 +34,7 @@
     gap: 14px;
     padding: 24px;
     border-radius: 22px;
-    background: var(--brand-grad);
+    background: var(--brand-2);
     color: #fff;
     box-shadow: 0 18px 40px var(--brand-shadow);
 }
@@ -71,7 +71,7 @@ a.stat:hover { transform: translateY(-2px); }
     width: 42px;
     height: 42px;
     border-radius: 13px;
-    background: var(--brand-grad);
+    background: var(--brand-2);
     color: #fff;
     box-shadow: 0 8px 18px var(--brand-shadow);
 }

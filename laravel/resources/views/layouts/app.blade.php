@@ -50,8 +50,8 @@
     {{-- Desktop / tablet-landscape sidebar --}}
     <aside class="sidebar">
         <a class="brand" href="{{ $inAdmin ? route('admin.dashboard') : route('home') }}">
-            <picture><source srcset="{{ asset('brand/mark-dark.png') }}" media="(prefers-color-scheme: dark)"><img class="brand-logo" src="{{ asset('brand/mark.png') }}" alt="" width="36" height="36"></picture>
-            <span class="brand-name">{{ $brand }}</span>
+            <img class="brand-logo" src="{{ asset('brand/mark.png') }}" alt="" width="34" height="34">
+            <x-wordmark class="brand-name" :name="$brand" />
             @if ($inAdmin)<span class="admin-tag">Admin</span>@endif
         </a>
 
@@ -87,9 +87,9 @@
     <div class="main">
         <header class="topbar">
             <a class="topbar-logo" href="{{ $inAdmin ? route('admin.dashboard') : route('home') }}" aria-label="{{ $brand }} home">
-                <picture><source srcset="{{ asset('brand/mark-dark.png') }}" media="(prefers-color-scheme: dark)"><img src="{{ asset('brand/mark.png') }}" alt="" width="32" height="32"></picture>
+                <img src="{{ asset('brand/mark.png') }}" alt="" width="30" height="30">
             </a>
-            <h1 class="topbar-title">@yield('title')</h1>
+            <h1 class="topbar-title">@if (request()->routeIs('home', 'admin.dashboard'))<x-wordmark :name="$brand" />@else @yield('title') @endif</h1>
             @yield('topbar-actions')
 
             <div class="menu" data-menu>

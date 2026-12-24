@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-skin="{{ $skin ?? 'blue' }}">
+<html lang="en" data-skin="{{ $skin ?? 'blue' }}" data-theme="light">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#1A7FD8">
-    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#F6F7F9">
+    <meta name="color-scheme" content="light">
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', $site['brand.name'] ?? 'Deep Shot') · {{ $site['brand.name'] ?? 'Deep Shot' }}</title>
@@ -15,7 +15,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="{{ $site['brand.name'] ?? 'Deep Shot' }}">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
     <link rel="stylesheet" href="@asset('assets/css/app.css')">
     @stack('head')

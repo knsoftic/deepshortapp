@@ -5,9 +5,9 @@
 @section('body')
     <main class="auth">
         <div class="auth-card">
-            <div class="brand brand-center">
-                <picture><source srcset="{{ asset('brand/mark-dark.png') }}" media="(prefers-color-scheme: dark)"><img class="brand-logo" src="{{ asset('brand/mark.png') }}" alt="" width="44" height="44"></picture>
-                <span class="brand-name">Deep Shot</span>
+            <div class="brand brand-stack">
+                <img class="brand-logo" src="{{ asset('brand/mark.png') }}" alt="" width="64" height="64">
+                <x-wordmark :name="$site['brand.name'] ?? 'Deep Shot'" />
             </div>
 
             @yield('content')
