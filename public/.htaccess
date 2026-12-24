@@ -23,3 +23,8 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Correct type for the app manifest (PWA install)
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+</IfModule>
