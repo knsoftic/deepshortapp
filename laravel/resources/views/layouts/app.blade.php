@@ -50,7 +50,7 @@
     {{-- Desktop / tablet-landscape sidebar --}}
     <aside class="sidebar">
         <a class="brand" href="{{ $inAdmin ? route('admin.dashboard') : route('home') }}">
-            <picture><source srcset="{{ asset('brand/mark-dark.svg') }}" media="(prefers-color-scheme: dark)"><img class="brand-logo" src="{{ asset('brand/mark.svg') }}" alt="" width="36" height="36"></picture>
+            <picture><source srcset="{{ asset('brand/mark-dark.png') }}" media="(prefers-color-scheme: dark)"><img class="brand-logo" src="{{ asset('brand/mark.png') }}" alt="" width="36" height="36"></picture>
             <span class="brand-name">{{ $brand }}</span>
             @if ($inAdmin)<span class="admin-tag">Admin</span>@endif
         </a>
@@ -87,7 +87,7 @@
     <div class="main">
         <header class="topbar">
             <a class="topbar-logo" href="{{ $inAdmin ? route('admin.dashboard') : route('home') }}" aria-label="{{ $brand }} home">
-                <picture><source srcset="{{ asset('brand/mark-dark.svg') }}" media="(prefers-color-scheme: dark)"><img src="{{ asset('brand/mark.svg') }}" alt="" width="32" height="32"></picture>
+                <picture><source srcset="{{ asset('brand/mark-dark.png') }}" media="(prefers-color-scheme: dark)"><img src="{{ asset('brand/mark.png') }}" alt="" width="32" height="32"></picture>
             </a>
             <h1 class="topbar-title">@yield('title')</h1>
             @yield('topbar-actions')

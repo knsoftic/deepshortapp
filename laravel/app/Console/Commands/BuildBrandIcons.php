@@ -7,12 +7,11 @@ use GdImage;
 use Illuminate\Console\Command;
 
 /**
- * Draws the Deep Shot logo mark (blue "D" triangle + grey "S" triangle in a ring)
- * from vector shapes, so every size is sharp, then writes the app icons and logos.
+ * Makes the Deep Shot logo mark (blue "D" + grey "S" triangles in a ring) from the\n * official logo image, then writes the app icons and logos.
  *
  *   php artisan deepshot:brand-icons
  *
- * The same shapes are in public/brand/mark.svg. Change both together.
+ * Source: resources/brand/logo-source.png (the official logo). Replace it and run again.
  */
 class BuildBrandIcons extends Command
 {
@@ -26,23 +25,13 @@ class BuildBrandIcons extends Command
 
     public const RING = '#5B6670';
 
-    /** Mark drawing box in design units (the shapes below use these coordinates). */
-    private const BOX = [110, 68, 205];
+    /** Where the mark sits in resources/brand/logo-source.png: x, y, size (the text below it is left out). */
+    private const SOURCE_CROP = [106, 62, 214];
 
-    private const D_OUTER = [[211, 69], [245, 125], [180, 238], [114, 238]];
+    /** Background colour of the source image. */
+    private const SOURCE_BG = [238, 238, 239];
 
-    private const D_HOLE = [[213, 109], [223, 125], [173, 218], [152, 218]];
-
-    private const S_TRIANGLE = [[250, 139], [310, 238], [192, 238]];
-
-    private const S_CUTS = [
-        [[251, 176], [256, 186], [259, 245], [249, 245]],
-        [[215, 190], [225, 190], [257, 245], [247, 245]],
-    ];
-
-    private const RING_C = [215, 177, 91, 9]; // cx, cy, radius, stroke
-
-    private const GAP = 7; // space between the ring and the triangles
+    public bool $dark = false;
 
     public function handle(): int
     {
@@ -57,8 +46,12 @@ class BuildBrandIcons extends Command
         $this->save($this->mark(32), "{$public}/icons/favicon-32.png");
         file_put_contents("{$public}/favicon.ico", $this->ico([16, 32, 48]));
 
-        // Logos (transparent): mark only, horizontal and vertical with the name as text
+        // Logos (transparent): mark only (light + dark mode), horizontal and vertical with the name as text
         $this->save($this->mark(512), "{$public}/brand/mark-512.png");
+        $this->save($this->mark(160), "{$public}/brand/mark.png");
+        $this->dark = true;
+        $this->save($this->mark(160), "{$public}/brand/mark-dark.png");
+        $this->dark = false;
         $name = Settings::get('brand.name') ?: 'Deep Shot';
         $this->save($this->horizontal($name, 160), "{$public}/brand/logo-horizontal.png");
         $this->save($this->vertical($name, 360), "{$public}/brand/logo-vertical.png");
@@ -68,55 +61,60 @@ class BuildBrandIcons extends Command
         return self::SUCCESS;
     }
 
-    /** The mark on a transparent square, drawn 4x larger then reduced for smooth edges. */
+    /**
+     * The mark on a transparent square, taken from the original logo image so the
+     * D and S keep their exact shape: enlarged, background removed, edges sharpened
+     * and each part repainted in its flat brand colour.
+     */
     public function mark(int $size): GdImage
     {
-        $k = 4;
-        $big = $size * $k;
-        $im = $this->blank($big, $big);
-        [$bx, $by, $bs] = self::BOX;
-        $s = $big / $bs;
-        $pt = fn (array $p) => [($p[0] - $bx) * $s, ($p[1] - $by) * $s];
-        $poly = function (array $points) use ($pt): array {
-            $flat = [];
-            foreach ($points as $p) {
-                array_push($flat, ...$pt($p));
-            }
-
-            return $flat;
-        };
-        $clear = imagecolorallocatealpha($im, 0, 0, 0, 127);
-
-        // Ring, with gaps where the triangles cross it
-        [$cx, $cy, $r, $w] = self::RING_C;
-        [$px, $py] = $pt([$cx, $cy]);
-        imagefilledellipse($im, (int) $px, (int) $py, (int) (($r + $w / 2) * 2 * $s), (int) (($r + $w / 2) * 2 * $s), $this->color($im, self::RING));
-        imagefilledellipse($im, (int) $px, (int) $py, (int) (($r - $w / 2) * 2 * $s), (int) (($r - $w / 2) * 2 * $s), $clear);
-        imagesetthickness($im, (int) round(self::GAP * 2 * $s));
-        foreach ([self::D_OUTER, self::S_TRIANGLE] as $shape) {
-            imagefilledpolygon($im, $poly($shape), $clear);
-            imagepolygon($im, $poly($shape), $clear);
-            foreach ($shape as $p) {
-                [$x, $y] = $pt($p);
-                imagefilledellipse($im, (int) $x, (int) $y, (int) (self::GAP * 2 * $s), (int) (self::GAP * 2 * $s), $clear);
-            }
+        static $cache = [];
+        $key = $size.($this->dark ? 'd' : '');
+        if (isset($cache[$key])) {
+            return $cache[$key];
         }
-        imagesetthickness($im, 1);
 
-        // Blue "D" with its hole
-        imagefilledpolygon($im, $poly(self::D_OUTER), $this->color($im, self::BLUE));
-        imagefilledpolygon($im, $poly(self::D_HOLE), $clear);
+        $src = imagecreatefrompng(resource_path('brand/logo-source.png'));
+        [$cx, $cy, $cs] = self::SOURCE_CROP;
+        $crop = imagecrop($src, ['x' => $cx, 'y' => $cy, 'width' => $cs, 'height' => $cs]);
+        $big = max(1024, $size * 2);
+        $up = imagescale($crop, $big, $big, IMG_BICUBIC);
 
-        // Grey "S" triangle with its two cuts
-        imagefilledpolygon($im, $poly(self::S_TRIANGLE), $this->color($im, self::GREY));
-        foreach (self::S_CUTS as $cut) {
-            imagefilledpolygon($im, $poly($cut), $clear);
+        $blue = self::rgb($this->dark ? '#3A9BF0' : self::BLUE);
+        $grey = self::rgb($this->dark ? '#C9D1D8' : self::GREY);
+        [$br, $bg, $bb] = self::SOURCE_BG;
+        $im = $this->blank($big, $big);
+
+        for ($y = 0; $y < $big; $y++) {
+            for ($x = 0; $x < $big; $x++) {
+                $c = imagecolorat($up, $x, $y);
+                $r = ($c >> 16) & 255;
+                $g = ($c >> 8) & 255;
+                $b = $c & 255;
+                $d = max(abs($r - $br), abs($g - $bg), abs($b - $bb));
+                if ($d < 12) {
+                    continue;
+                }
+                $isBlue = ($b - $r) > 45;
+                $cover = min(1, $d / ($isBlue ? 190 : 150));
+                $alpha = max(0, min(1, ($cover - 0.5) * 2.4 + 0.5)); // sharpen the soft edges
+                if ($alpha <= 0) {
+                    continue;
+                }
+                [$pr, $pg, $pb] = $isBlue ? $blue : $grey;
+                imagesetpixel($im, $x, $y, imagecolorallocatealpha($im, $pr, $pg, $pb, (int) round(127 * (1 - $alpha))));
+            }
         }
 
         $out = $this->blank($size, $size);
         imagecopyresampled($out, $im, 0, 0, 0, 0, $size, $size, $big, $big);
 
-        return $out;
+        return $cache[$key] = $out;
+    }
+
+    private static function rgb(string $hex): array
+    {
+        return [hexdec(substr($hex, 1, 2)), hexdec(substr($hex, 3, 2)), hexdec(substr($hex, 5, 2))];
     }
 
     /** App icon: white tile (rounded when $radius > 0) with the mark at $scale of its size. */
