@@ -87,6 +87,23 @@ class BackupController extends Controller
         ]);
     }
 
+    /** Delete the ticked backups. */
+    public function destroyMany(Request $request): RedirectResponse
+    {
+        $this->ownerOnly($request);
+        $data = $request->validate([
+            'names' => ['required', 'array', 'max:100'],
+            'names.*' => ['string', 'max:80'],
+        ], ['names.required' => 'Tick at least one backup first.']);
+
+        $deleted = 0;
+        foreach (array_unique($data['names']) as $name) {
+            $deleted += Backups::delete($name) ? 1 : 0;
+        }
+
+        return back()->with('status', $deleted ? 'Deleted '.$deleted.' '.($deleted === 1 ? 'backup' : 'backups').'.' : 'Nothing was deleted.');
+    }
+
     public function destroy(Request $request, string $name): RedirectResponse
     {
         $this->ownerOnly($request);

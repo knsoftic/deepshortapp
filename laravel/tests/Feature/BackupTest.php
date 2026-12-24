@@ -106,11 +106,45 @@ class BackupTest extends TestCase
             $this->get(route('admin.backups.download', $name))->assertNotFound();
             $this->post(route('admin.backups.store'))->assertNotFound();
             $this->delete(route('admin.backups.destroy', $name))->assertNotFound();
+            $this->delete(route('admin.backups.destroy-many'), ['names' => [$name]])->assertNotFound();
         }
         $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertDontSee(route('admin.backups.index'));
         $this->actingAs($this->owner)->get(route('admin.dashboard'))->assertOk()->assertSee(route('admin.backups.index'));
 
         $this->assertCount(1, Backups::list());
+    }
+
+    public function test_several_ticked_backups_are_deleted_together(): void
+    {
+        $names = [];
+        foreach (range(1, 4) as $i) {
+            $this->travel(1)->minutes();
+            $names[] = Backups::run();
+        }
+        Storage::disk('local')->put('keep-me.txt', 'x');
+
+        $this->actingAs($this->owner)->get(route('admin.backups.index'))->assertOk()
+            ->assertSee('Delete selected')->assertSee('data-bulk-item', false);
+
+        $this->delete(route('admin.backups.destroy-many'), ['names' => [$names[0], $names[2], '../keep-me.txt']])
+            ->assertRedirect()->assertSessionHas('status', 'Deleted 2 backups.');
+
+        $this->assertEqualsCanonicalizing([$names[1], $names[3]], array_column(Backups::list(), 'name'));
+        Storage::disk('local')->assertExists('keep-me.txt');
+
+        $this->delete(route('admin.backups.destroy-many'), [])->assertSessionHasErrors('names');
+    }
+
+    public function test_the_dashboard_tells_the_main_admin_how_backups_are_doing(): void
+    {
+        $this->actingAs($this->owner)->get(route('admin.dashboard'))->assertOk()->assertSee('No database backup yet');
+
+        Backups::run();
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('1 database backup saved');
+
+        $this->travel(1)->minutes();
+        Settings::save(['backup.last_error' => 'disk full', 'backup.last_error_at' => (string) now()->timestamp]);
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('The last database backup failed');
     }
 
     public function test_names_outside_the_backup_folder_are_refused(): void

@@ -93,6 +93,7 @@ a.stat:hover { transform: translateY(-2px); }
 .attention a:hover { border-color: var(--primary); }
 .attention .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warning); box-shadow: 0 0 0 4px var(--warning-soft); }
 .attention .dot.is-danger { background: var(--danger); box-shadow: 0 0 0 4px var(--danger-soft); }
+.attention .dot.is-ok { background: var(--success); box-shadow: 0 0 0 4px var(--success-soft); }
 .attention .go { margin-left: auto; color: var(--muted); }
 
 /* 3. Panels & lists -------------------------------------------------------- */
@@ -241,6 +242,9 @@ a.stat:hover { transform: translateY(-2px); }
 .backup-stats strong { font-size: var(--fs-xl); }
 .backup-stats small { color: var(--muted); font-size: var(--fs-xs); }
 .panel-body.steps { padding-left: 38px; }
+.backup-bulk { margin: 12px 18px 4px; }
+.backup-check { width: 17px; height: 17px; margin: 0; flex-shrink: 0; accent-color: var(--primary); cursor: pointer; }
+.list li.is-picked { background: var(--primary-soft); }
 .setting-label { font-size: var(--fs-base); font-weight: 700; }
 .setting-help { color: var(--muted); font-size: var(--fs-xs); }
 .save-bar {

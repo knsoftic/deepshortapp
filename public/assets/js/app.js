@@ -199,7 +199,7 @@
             form.querySelectorAll('[data-bulk-btn]').forEach((b) => { b.disabled = n === 0; });
             all.checked = n > 0 && n === items().length;
             all.indeterminate = n > 0 && n < items().length;
-            items().forEach((i) => i.closest('.atpl')?.classList.toggle('is-picked', i.checked));
+            items().forEach((i) => i.closest('.atpl, [data-bulk-row]')?.classList.toggle('is-picked', i.checked));
         };
         all.addEventListener('change', () => { items().forEach((i) => { i.checked = all.checked; }); update(); });
         items().forEach((i) => i.addEventListener('change', update));

@@ -71,13 +71,22 @@
     </div>
 
     <section class="panel">
-        <div class="panel-head"><h3><x-icon name="download" :size="18" /> Saved backups</h3></div>
+        <div class="panel-head"><h3><x-icon name="download" :size="18" /> Saved backups</h3>
+            <span class="muted small">{{ count($backups) }} on the server</span>
+        </div>
         @if ($backups === [])
             <p class="panel-body muted">No backups yet. Press “Back up now” to make the first one.</p>
         @else
+            <form id="backup-bulk" method="POST" action="{{ route('admin.backups.destroy-many') }}" class="bulk-bar backup-bulk" data-bulk data-confirm="Delete the ticked backups? This cannot be undone.">
+                @csrf @method('DELETE')
+                <label class="bulk-all"><input type="checkbox" data-bulk-all> Select all</label>
+                <span class="muted grow" data-bulk-count>Tick backups to delete several at once</span>
+                <button class="btn btn-danger btn-xs" type="submit" data-bulk-btn><x-icon name="trash" :size="15" /> Delete selected</button>
+            </form>
             <ul class="list">
                 @foreach ($backups as $b)
-                    <li>
+                    <li data-bulk-row>
+                        <input class="backup-check" type="checkbox" name="names[]" value="{{ $b['name'] }}" form="backup-bulk" data-bulk-item aria-label="Select the backup of {{ \Illuminate\Support\Carbon::createFromTimestamp($b['at'])->setTimezone('Asia/Karachi')->format('d M Y, g:i A') }}">
                         <span class="grow">
                             <strong>{{ \Illuminate\Support\Carbon::createFromTimestamp($b['at'])->setTimezone('Asia/Karachi')->format('d M Y, g:i A') }}</strong>
                             <small>{{ $kb($b['size']) }} · {{ $b['manual'] ? 'made by hand' : 'automatic' }} · {{ $b['name'] }}</small>

@@ -197,6 +197,7 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::put('/backups/settings', 'settings')->name('backups.settings');
         Route::post('/backups', 'store')->middleware('throttle:3,1,admin.backups.store')->name('backups.store');
         Route::get('/backups/{name}', 'download')->where('name', $backup)->middleware('throttle:20,1,admin.backups.download')->name('backups.download');
+        Route::delete('/backups', 'destroyMany')->middleware('throttle:30,1,admin.backups.destroy-many')->name('backups.destroy-many');
         Route::delete('/backups/{name}', 'destroy')->where('name', $backup)->middleware('throttle:30,1,admin.backups.destroy')->name('backups.destroy');
     });
     Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');

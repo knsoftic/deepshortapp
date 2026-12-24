@@ -26,12 +26,25 @@
         @endforeach
     </div>
 
-    @if ($pendingDevices || $drafts)
+    @if ($pendingDevices || $drafts || $backup)
         <div class="attention">
             @if ($pendingDevices)
                 <a href="{{ route('admin.devices.index') }}">
                     <span class="dot is-danger"></span>
                     {{ $pendingDevices }} device change {{ Str::plural('request', $pendingDevices) }} waiting for approval
+                    <x-icon name="chevron-right" class="go" :size="18" />
+                </a>
+            @endif
+            @if ($backup)
+                <a href="{{ route('admin.backups.index') }}">
+                    <span class="dot {{ $backup['failed'] || ! $backup['enabled'] || ! $backup['lastAt'] ? 'is-danger' : 'is-ok' }}"></span>
+                    @if ($backup['failed'])
+                        The last database backup failed — open Backups to see why
+                    @elseif (! $backup['lastAt'])
+                        No database backup yet{{ $backup['enabled'] ? ' — the first one runs tonight' : ' and daily backups are off' }}
+                    @else
+                        {{ $backup['count'] }} database {{ Str::plural('backup', $backup['count']) }} saved, last {{ \Illuminate\Support\Carbon::createFromTimestamp($backup['lastAt'])->diffForHumans() }}{{ $backup['enabled'] ? '' : ' (daily backups are off)' }}
+                    @endif
                     <x-icon name="chevron-right" class="go" :size="18" />
                 </a>
             @endif
