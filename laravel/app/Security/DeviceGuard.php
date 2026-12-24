@@ -314,14 +314,19 @@ class DeviceGuard
         return null;
     }
 
-    /** How many devices one account may use. Admins work from a computer and phones, so they get more. */
+    /**
+     * Most devices one account may use (Site settings → Devices; .env values are the fallback).
+     * It is only an upper limit: every device after the first needs an admin's approval.
+     */
     public static function maxDevices(?User $user = null): int
     {
-        $limit = $user !== null && $user->isAdmin()
+        $admin = $user !== null && $user->isAdmin();
+        $stored = (int) \App\Support\Settings::raw($admin ? 'device.max_admin' : 'device.max_user');
+        $limit = $stored > 0 ? $stored : ($admin
             ? config('deepshot.device.admin_max_devices', 5)
-            : config('deepshot.device.max_devices', 2);
+            : config('deepshot.device.max_devices', 2));
 
-        return max(1, (int) $limit);
+        return max(1, min(20, (int) $limit));
     }
 
     /** First device (if linked) plus approved extra devices. */

@@ -231,4 +231,26 @@ class DeviceLockTest extends TestCase
         $this->assertSame(1, $user->extraDevices()->count());
         $this->assertSame('pending', $request->fresh()->status);
     }
+    public function test_site_settings_can_raise_the_limit_but_each_device_still_needs_approval(): void
+    {
+        $this->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class, \App\Http\Middleware\EnsureDeviceSession::class]);
+        $admin = User::forceCreate(['name' => 'Boss', 'whatsapp' => '+923008888888', 'password' => self::PASSWORD, 'role' => 'admin', 'status' => 'active']);
+        $user = User::forceCreate(['name' => 'Sara', 'whatsapp' => '+923009999999', 'password' => self::PASSWORD, 'status' => 'active', 'device_hash' => str_repeat('a', 64)]);
+        $user->extraDevices()->create(['device_hash' => str_repeat('b', 64)]);
+
+        // The admin picks 3 devices per user in Site settings
+        $this->actingAs($admin)->put('/admin/settings', ['device__max_user' => '3', 'device__max_admin' => '8', 'brand__name' => 'Deep Shot'])->assertSessionHasNoErrors();
+        $this->assertSame(3, \App\Security\DeviceGuard::maxDevices($user));
+        $this->assertSame(8, \App\Security\DeviceGuard::maxDevices($admin));
+
+        // Raising the limit adds nothing by itself: the third device waits for approval
+        $this->assertSame(1, $user->extraDevices()->count());
+        $request = \App\Models\DeviceChangeRequest::create(['user_id' => $user->id, 'status' => 'pending', 'type' => 'add', 'device_hash' => str_repeat('c', 64)]);
+        $this->post("/admin/devices/{$request->id}/approve", ['as' => 'add'])->assertSessionHasNoErrors();
+        $this->assertSame(2, $user->extraDevices()->count());
+
+        // A made-up value falls back to the strictest choice
+        $this->put('/admin/settings', ['device__max_user' => '99', 'brand__name' => 'Deep Shot']);
+        $this->assertSame(1, \App\Security\DeviceGuard::maxDevices($user->fresh()));
+    }
 }

@@ -65,6 +65,10 @@ class Settings
             'plans.payment_note' => ['How to pay (no payment method on)', 'textarea', 'Send your payment and your account WhatsApp number to our support. Your plan is activated as soon as the payment is confirmed.', ''],
             'support.contact' => ['Support contact', 'text', '', 'WhatsApp number or email, shown on the Plans page.'],
         ],
+        'Devices' => [
+            'device.max_user' => ['Most devices per user', 'select:1=1 device (no second device),2=2 devices,3=3 devices,4=4 devices,5=5 devices', '2', 'A user starts on one device. Each extra device is added only when an admin approves the request; this is just the upper limit.'],
+            'device.max_admin' => ['Most devices per admin', 'select:1=1 device,2=2 devices,3=3 devices,5=5 devices,8=8 devices,10=10 devices', '5', 'An admin\'s new device also needs approval from a device they already use.'],
+        ],
         'Help button' => [
             'contact.whatsapp' => ['WhatsApp number', 'text', '', 'With country code, e.g. 923001234567. Leave empty to hide WhatsApp.'],
             'contact.telegram' => ['Telegram username', 'text', '', 'Without @. Leave empty to hide Telegram.'],
@@ -139,6 +143,13 @@ class Settings
     }
 
     /** @param array<string, string> $values */
+    /** Forget what was read in this process (tests run many requests in one process). */
+    public static function flush(): void
+    {
+        self::$loaded = null;
+        self::$stored = [];
+    }
+
     public static function save(array $values): void
     {
         $now = now();
