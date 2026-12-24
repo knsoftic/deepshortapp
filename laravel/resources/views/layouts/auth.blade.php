@@ -6,7 +6,7 @@
     <main class="auth">
         <div class="auth-card">
             <div class="brand brand-center">
-                <img class="brand-logo" src="{{ asset('icons/icon-192.png') }}" alt="" width="44" height="44">
+                <picture><source srcset="{{ asset('brand/mark-dark.svg') }}" media="(prefers-color-scheme: dark)"><img class="brand-logo" src="{{ asset('brand/mark.svg') }}" alt="" width="44" height="44"></picture>
                 <span class="brand-name">Deep Shot</span>
             </div>
 

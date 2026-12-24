@@ -4,21 +4,21 @@
 
 /* 1. Tokens ------------------------------------------------------------- */
 :root {
-    --brand-1: #7c3aed;
-    --brand-2: #4f46e5;
-    --brand-3: #2563eb;
+    --brand-1: #3A9BF0;
+    --brand-2: #1A7FD8;
+    --brand-3: #1260B5;
     --brand-grad: linear-gradient(135deg, var(--brand-1), var(--brand-2) 55%, var(--brand-3));
     --brand-shadow: color-mix(in srgb, var(--brand-2) 30%, transparent);
     --brand-shadow-strong: color-mix(in srgb, var(--brand-2) 42%, transparent);
 
-    --bg: #f5f5fb;
+    --bg: #F3F5F7;
     --surface: #ffffff;
-    --surface-2: #f0f0f8;
-    --text: #14142b;
-    --muted: #6b6b85;
-    --border: #e3e3ef;
-    --primary: #4f46e5;
-    --primary-soft: #ecebff;
+    --surface-2: #EDF0F3;
+    --text: #1B232A;
+    --muted: #5F6B75;
+    --border: #DDE2E7;
+    --primary: #1A73D1;
+    --primary-soft: #E4F0FC;
     --success: #12a150;
     --success-soft: #e3f7ec;
     --warning: #b7791f;
@@ -42,14 +42,14 @@
 
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-        --bg: #0b0b14;
-        --surface: #15151f;
-        --surface-2: #1d1d2a;
-        --text: #f1f1f8;
-        --muted: #9b9bb4;
-        --border: #272738;
-        --primary: #8b85ff;
-        --primary-soft: #24224a;
+        --bg: #0D1117;
+        --surface: #161C23;
+        --surface-2: #1E262E;
+        --text: #EEF2F5;
+        --muted: #9AA6B0;
+        --border: #28323C;
+        --primary: #5AAAF2;
+        --primary-soft: #0E2840;
         --success-soft: #10301f;
         --warning-soft: #33280f;
         --danger-soft: #3a1618;
@@ -61,9 +61,9 @@
 }
 
 /* Colour themes (Admin → Site settings, or each user on the Account page) */
-[data-skin="ocean"] { --brand-1: #0891b2; --brand-2: #0284c7; --brand-3: #2563eb; --primary: #0369a1; --primary-soft: #e0f2fe; }
+[data-skin="slate"] { --brand-1: #5B6670; --brand-2: #414C55; --brand-3: #1A7FD8; --primary: #3F4B55; --primary-soft: #E6E9EC; }
 @media (prefers-color-scheme: dark) {
-    [data-skin="ocean"]:not([data-theme="light"]) { --primary: #38bdf8; --primary-soft: #0c2a3d; }
+    [data-skin="slate"]:not([data-theme="light"]) { --primary: #B5C0C8; --primary-soft: #262D33; }
 }
 /* 2. Base --------------------------------------------------------------- */
 *, *::before, *::after { box-sizing: border-box; }

@@ -29,7 +29,7 @@ class SettingsController extends Controller
 
                 $values[$key] = match (true) {
                     $type === 'toggle' => $input ? '1' : '0',
-                    $type === 'theme' => isset(Settings::THEMES[$input]) ? $input : 'violet',
+                    $type === 'theme' => isset(Settings::THEMES[$input]) ? $input : array_key_first(Settings::THEMES),
                     str_starts_with($type, 'select:') => $this->option($type, $input),
                     default => mb_substr(trim(str_replace("\r\n", "\n", (string) $input)), 0, $type === 'textarea' ? 2000 : 255),
                 };

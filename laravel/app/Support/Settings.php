@@ -14,8 +14,8 @@ use Throwable;
 class Settings
 {
     public const THEMES = [
-        'violet' => ['label' => 'Royal Violet', 'colors' => ['#7c3aed', '#4f46e5', '#2563eb']],
-        'ocean' => ['label' => 'Ocean Blue', 'colors' => ['#0891b2', '#0284c7', '#2563eb']],
+        'blue' => ['label' => 'Deep Shot Blue', 'colors' => ['#3A9BF0', '#1A7FD8', '#1260B5']],
+        'slate' => ['label' => 'Deep Shot Slate', 'colors' => ['#5B6670', '#414C55', '#1A7FD8']],
     ];
 
     /** group => [key => [label, type, default, help]] */
@@ -25,9 +25,9 @@ class Settings
             'brand.tagline' => ['Tagline', 'text', 'Create stunning images in seconds', 'Short line under the name on the login page.'],
         ],
         'Theme' => [
-            'theme.default' => ['User side theme', 'theme', 'violet', 'Used for users and on the login pages. Light / dark follows each device.'],
+            'theme.default' => ['User side theme', 'theme', 'blue', 'Used for users and on the login pages. Light / dark follows each device.'],
             'theme.user_choice' => ['Let users pick their own theme', 'toggle', '1', 'Adds a theme picker on the Account page.'],
-            'theme.admin' => ['Admin panel theme', 'theme', 'violet', 'Colour theme of the admin panel and template editor.'],
+            'theme.admin' => ['Admin panel theme', 'theme', 'blue', 'Colour theme of the admin panel and template editor.'],
         ],
         'Announcement bar' => [
             'banner.enabled' => ['Show announcement', 'toggle', '0', 'A message at the top of every user page.'],
@@ -133,6 +133,6 @@ class Settings
             default => self::get('theme.default'),
         };
 
-        return isset(self::THEMES[$theme]) ? $theme : 'violet';
+        return isset(self::THEMES[$theme]) ? $theme : array_key_first(self::THEMES);
     }
 }
