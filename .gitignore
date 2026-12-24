@@ -1,0 +1,20 @@
+# Laravel backend
+/laravel/vendor
+/laravel/.env
+/laravel/.env.backup
+/laravel/.env.production
+/laravel/.phpunit.cache
+/laravel/.phpunit.result.cache
+/laravel/storage/*.key
+/laravel/storage/pail
+/laravel/auth.json
+
+# Public web root
+/public/storage
+/public/hot
+
+# Editors
+/.idea
+/.vscode
+/.fleet
+/.zed

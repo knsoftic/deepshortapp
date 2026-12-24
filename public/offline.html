@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#4f46e5">
+    <title>Offline · Deep Shot</title>
+    <link rel="icon" type="image/png" href="/icons/favicon-32.png">
+    <style>
+        :root { color-scheme: light dark; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: #f5f5fb;
+            color: #14142b;
+            text-align: center;
+        }
+        @media (prefers-color-scheme: dark) { body { background: #0b0b14; color: #f1f1f8; } }
+        img { width: 72px; height: 72px; border-radius: 20px; margin: 0 auto 18px; display: block; }
+        h1 { font-size: 22px; margin: 0 0 6px; }
+        p { margin: 0 0 20px; opacity: .7; }
+        a {
+            display: inline-block;
+            padding: 12px 22px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #7c3aed, #4f46e5 55%, #2563eb);
+            color: #fff;
+            font-weight: 600;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <img src="/icons/icon-192.png" alt="">
+        <h1>You are offline</h1>
+        <p>Deep Shot needs an internet connection. Check your connection and try again.</p>
+        <a href="/">Try again</a>
+    </main>
+</body>
+</html>

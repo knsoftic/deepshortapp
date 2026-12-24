@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\DeviceChangeRequest;
+use App\Models\User;
+use App\Security\Activity;
+use App\Security\DeviceGuard;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+/**
+ * Shown when the right password is used on a device the account is not bound to.
+ * The user can ask for a device change; an admin approves it.
+ */
+class DeviceLockController extends Controller
+{
+    public function show(Request $request): View|RedirectResponse
+    {
+        $user = $this->blockedUser($request);
+
+        if ($user === null) {
+            return redirect()->route('login');
+        }
+
+        $token = DeviceGuard::token($request);
+        $requested = $token !== null && DeviceChangeRequest::where('user_id', $user->getKey())
+            ->where('status', 'pending')
+            ->where('device_hash', DeviceGuard::hash($token))
+            ->exists();
+
+        return view('auth.device-locked', [
+            'boundLabel' => $user->device_label,
+            'boundAt' => $user->device_bound_at,
+            'currentLabel' => DeviceGuard::label($request),
+            'requested' => $requested,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $user = $this->blockedUser($request);
+        $token = DeviceGuard::token($request);
+
+        if ($user === null || $token === null) {
+            return redirect()->route('login');
+        }
+
+        DeviceChangeRequest::updateOrCreate(
+            ['user_id' => $user->getKey(), 'status' => 'pending'],
+            [
+                'device_hash' => DeviceGuard::hash($token),
+                'device_fp_hash' => DeviceGuard::fingerprintHash($request),
+                'device_label' => DeviceGuard::label($request),
+                'ip_address' => $request->ip(),
+            ],
+        );
+
+        Activity::log($request, 'device_change_requested', $user);
+
+        return redirect()->route('device.locked')
+            ->with('status', 'Request sent. You can log in on this device once it is approved.');
+    }
+
+    private function blockedUser(Request $request): ?User
+    {
+        $block = $request->session()->get('device_block');
+
+        if (! is_array($block) || ($block['until'] ?? 0) < time()) {
+            return null;
+        }
+
+        return User::find($block['user_id'] ?? null);
+    }
+}

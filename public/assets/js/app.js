@@ -1,0 +1,143 @@
+/* Deep Shot — app behaviour
+   1. Service worker   2. Three-dot menu   3. Install app
+   4. Password tools   5. Device fingerprint   6. Image protection */
+(() => {
+    'use strict';
+
+    const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+    /* 1. Service worker (makes the site installable and gives an offline page) */
+    const secure = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+    if ('serviceWorker' in navigator && secure) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+    }
+
+    /* 2. Three-dot menu */
+    $$('[data-menu]').forEach((menu) => {
+        const button = menu.querySelector('[data-menu-toggle]');
+        const panel = menu.querySelector('.menu-panel');
+        const setOpen = (open) => {
+            panel.hidden = !open;
+            button.setAttribute('aria-expanded', String(open));
+        };
+
+        button.addEventListener('click', (event) => {
+            event.stopPropagation();
+            setOpen(panel.hidden);
+        });
+        document.addEventListener('click', (event) => {
+            if (!menu.contains(event.target)) setOpen(false);
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !panel.hidden) {
+                setOpen(false);
+                button.focus();
+            }
+        });
+    });
+
+    /* 3. Install app (Android/desktop prompt, manual steps on iPhone) */
+    const installButtons = $$('[data-install]');
+    const iosSheet = document.querySelector('[data-ios-sheet]');
+    const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let installPrompt = null;
+
+    const showInstall = (show) => installButtons.forEach((b) => { b.hidden = !show; });
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        installPrompt = event;
+        showInstall(true);
+    });
+    window.addEventListener('appinstalled', () => showInstall(false));
+
+    if (isIOS && !isStandalone && iosSheet) showInstall(true);
+
+    installButtons.forEach((button) => button.addEventListener('click', async () => {
+        if (installPrompt) {
+            installPrompt.prompt();
+            await installPrompt.userChoice;
+            installPrompt = null;
+            showInstall(false);
+        } else if (iosSheet) {
+            iosSheet.hidden = false;
+        }
+    }));
+
+    iosSheet?.addEventListener('click', (event) => {
+        if (event.target === iosSheet || event.target.closest('[data-ios-sheet-close]')) iosSheet.hidden = true;
+    });
+
+    /* 4. Password tools: show/hide and strength meter */
+    $$('[data-toggle-password]').forEach((button) => {
+        const input = button.parentElement.querySelector('input');
+        button.addEventListener('click', () => {
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            button.classList.toggle('is-on', show);
+            button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        });
+    });
+
+    const strengthInput = document.querySelector('[data-strength]');
+    const meter = document.querySelector('[data-strength-meter]');
+    if (strengthInput && meter) {
+        const bar = meter.querySelector('.strength-bar span');
+        const text = meter.querySelector('.strength-text');
+        const labels = ['Too weak', 'Weak', 'Fair', 'Good', 'Strong'];
+
+        strengthInput.addEventListener('input', () => {
+            const v = strengthInput.value;
+            let score = 0;
+            if (v.length >= 8) score++;
+            if (/[a-z]/.test(v) && /[A-Z]/.test(v)) score++;
+            if (/\d/.test(v)) score++;
+            if (/[^A-Za-z0-9]/.test(v) || v.length >= 12) score++;
+
+            meter.hidden = v.length === 0;
+            meter.dataset.level = String(score);
+            bar.style.width = `${(score / 4) * 100}%`;
+            text.textContent = labels[score];
+        });
+    }
+
+    /* 5. Device fingerprint: stable traits only (no version numbers, no window size).
+          The server stores an HMAC of it and uses it to recognise the same device. */
+    const fpInputs = $$('[data-fp]');
+    if (fpInputs.length) {
+        const value = fingerprint();
+        fpInputs.forEach((input) => { input.value = value; });
+    }
+
+    function fingerprint() {
+        const nav = navigator;
+        const scr = screen;
+        let gpu = '';
+        try {
+            const gl = document.createElement('canvas').getContext('webgl');
+            const info = gl && gl.getExtension('WEBGL_debug_renderer_info');
+            if (gl) gpu = info ? `${gl.getParameter(info.UNMASKED_VENDOR_WEBGL)}|${gl.getParameter(info.UNMASKED_RENDERER_WEBGL)}` : gl.getParameter(gl.RENDERER);
+        } catch (e) { /* no WebGL */ }
+
+        return JSON.stringify({
+            ua: nav.userAgent.replace(/[\d._]+/g, ''),
+            platform: nav.platform || '',
+            lang: (nav.languages || [nav.language]).join(','),
+            tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+            cores: nav.hardwareConcurrency || 0,
+            memory: nav.deviceMemory || 0,
+            touch: nav.maxTouchPoints || 0,
+            screen: [Math.min(scr.width, scr.height), Math.max(scr.width, scr.height), scr.colorDepth].join('x'),
+            gpu,
+        });
+    }
+
+    /* 6. Light deterrent: no right-click / drag-save on design previews */
+    document.addEventListener('contextmenu', (event) => {
+        if (event.target.closest('img, .tpl-art')) event.preventDefault();
+    });
+})();
