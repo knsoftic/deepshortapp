@@ -19,7 +19,7 @@ class Admins
             return self::$owner ?: null;
         }
 
-        $id = (int) Settings::get('admin.owner');
+        $id = (int) Settings::raw('admin.owner');
         if ($id <= 0 || ! User::whereKey($id)->where('role', 'admin')->exists()) {
             $id = (int) User::where('role', 'admin')->orderBy('id')->value('id');
         }

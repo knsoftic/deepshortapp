@@ -74,6 +74,9 @@ class Settings
     /** @var array<string, string>|null */
     private static ?array $loaded = null;
 
+    /** @var array<string, string> every stored row */
+    private static array $stored = [];
+
     /** @return array<string, string> */
     public static function all(): array
     {
@@ -90,6 +93,8 @@ class Settings
             // Database not ready (fresh install): defaults only
         }
 
+        self::$stored = array_map('strval', $values);
+
         $all = [];
         foreach (self::FIELDS as $fields) {
             foreach ($fields as $key => [, , $default]) {
@@ -103,6 +108,14 @@ class Settings
     public static function get(string $key): string
     {
         return self::all()[$key] ?? '';
+    }
+
+    /** Any stored value, also keys outside the settings form (ai.*, admin.owner…). Not shared with views. */
+    public static function raw(string $key): string
+    {
+        self::all();
+
+        return self::$stored[$key] ?? '';
     }
 
     public static function enabled(string $key): bool
@@ -120,6 +133,7 @@ class Settings
 
         Cache::forget('ds_settings');
         self::$loaded = null;
+        self::$stored = [];
     }
 
     /** Lines of a multi-line setting, empty lines removed. */

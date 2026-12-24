@@ -290,3 +290,11 @@ a.stat:hover { transform: translateY(-2px); }
 .pick-meta small { color: var(--muted); font-size: 12px; }
 .pick:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .pick[hidden] { display: none; }
+
+/* AI settings */
+.ai-provider > summary { list-style: none; cursor: pointer; gap: 10px; }
+.ai-provider > summary::-webkit-details-marker { display: none; }
+.ai-pick { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; cursor: pointer; }
+.ai-pick input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--primary); }
+.ai-pick small { display: block; }
+.ai-provider:not([open]) > summary { border-bottom: 0; }

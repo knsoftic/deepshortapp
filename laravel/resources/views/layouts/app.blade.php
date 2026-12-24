@@ -112,6 +112,7 @@
                         @if ($inAdmin)
                             <a role="menuitem" href="{{ route('home') }}"><x-icon name="arrow-left" :size="18" /> Back to app</a>
                             <a role="menuitem" href="{{ route('admin.categories.index') }}"><x-icon name="sparkle" :size="18" /> Categories</a>
+                            <a role="menuitem" href="{{ route('admin.ai-settings.edit') }}"><x-icon name="wand" :size="18" /> AI settings</a>
                             <a role="menuitem" href="{{ route('admin.admins') }}"><x-icon name="shield" :size="18" /> Admins</a>
                             <a role="menuitem" href="{{ route('admin.chat.index') }}"><x-icon name="chat" :size="18" /> Chat</a>
                             <a role="menuitem" href="{{ route('admin.notifications') }}"><x-icon name="bell" :size="18" /> Phone notifications</a>

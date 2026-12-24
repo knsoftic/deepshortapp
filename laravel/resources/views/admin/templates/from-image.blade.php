@@ -53,9 +53,9 @@
                     <span>
                         <strong>Read the words with AI</strong>
                         @if ($canRead)
-                            <small>The real words are typed in for you, and icons are not mistaken for text.</small>
+                            <small>{{ $aiLabel }}. The real words are typed in for you, and icons are not mistaken for text.</small>
                         @else
-                            <small>Not set up yet, so each text gets a placeholder ("Text 1"…) to type over. Position, size, colour and weight are still matched.</small>
+                            <small>Off until an AI key is added in <a href="{{ route('admin.ai-settings.edit') }}">AI settings</a>. Without it each text gets a placeholder ("Text 1"…) to type over.</small>
                         @endif
                     </span>
                 </label>

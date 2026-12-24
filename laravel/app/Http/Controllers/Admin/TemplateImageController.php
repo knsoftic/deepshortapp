@@ -17,6 +17,7 @@ class TemplateImageController extends Controller
         return view('admin.templates.from-image', [
             'categories' => Category::orderBy('sort')->get(),
             'canRead' => $importer->canReadWords(),
+            'aiLabel' => app(\App\Services\ImageImport\ConfiguredTextReader::class)->label(),
             'maxMb' => (int) floor(min(20, $this->uploadLimitMb())),
         ]);
     }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AssetController;
+use App\Http\Controllers\Admin\AiSettingsController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ChatController as AdminChatController;
 use App\Http\Controllers\Admin\NotificationController;
@@ -169,6 +170,10 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::post('/notifications/test', 'test')->middleware('throttle:5,1')->name('notifications.test');
         Route::delete('/notifications/{subscription}', 'unsubscribe')->name('notifications.unsubscribe');
     });
+
+    Route::get('/ai-settings', [AiSettingsController::class, 'edit'])->name('ai-settings.edit');
+    Route::put('/ai-settings', [AiSettingsController::class, 'update'])->name('ai-settings.update');
+    Route::post('/ai-settings/test', [AiSettingsController::class, 'test'])->middleware('throttle:6,1')->name('ai-settings.test');
 
     Route::get('/payment-settings', [PaymentSettingsController::class, 'edit'])->name('payment-settings.edit');
     Route::put('/payment-settings', [PaymentSettingsController::class, 'update'])->name('payment-settings.update');
