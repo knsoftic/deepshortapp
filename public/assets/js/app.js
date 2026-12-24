@@ -151,6 +151,25 @@
         input.addEventListener('change', () => input.form.requestSubmit());
     });
 
+    /* Ticked items on a list (Templates): count them and enable the bulk buttons */
+    $$('[data-bulk]').forEach((form) => {
+        const items = () => $$(`[data-bulk-item][form="${form.id}"]`);
+        const all = form.querySelector('[data-bulk-all]');
+        const count = form.querySelector('[data-bulk-count]');
+        const idle = count.textContent;
+        const update = () => {
+            const n = items().filter((i) => i.checked).length;
+            count.textContent = n ? `${n} selected` : idle;
+            form.querySelectorAll('[data-bulk-btn]').forEach((b) => { b.disabled = n === 0; });
+            all.checked = n > 0 && n === items().length;
+            all.indeterminate = n > 0 && n < items().length;
+            items().forEach((i) => i.closest('.atpl')?.classList.toggle('is-picked', i.checked));
+        };
+        all.addEventListener('change', () => { items().forEach((i) => { i.checked = all.checked; }); update(); });
+        items().forEach((i) => i.addEventListener('change', update));
+        update();
+    });
+
     /* 8. Upload drop zones: pick or drop files and they upload straight away */
     $$('[data-dropzone]').forEach((zone) => {
         const input = zone.querySelector('input[type="file"]');

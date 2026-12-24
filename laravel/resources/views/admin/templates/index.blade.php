@@ -9,14 +9,35 @@
             <p>Main templates with their variants. Only <strong>Live</strong> ones are visible to users.</p>
         </div>
         <div class="row">
-            <form method="POST" action="{{ route('admin.templates.import') }}" enctype="multipart/form-data" class="inline-form">
-                @csrf
-                <label class="btn btn-soft file-btn" title="Import a .zip or .json exported from Deep Shot">
-                    <x-icon name="upload" :size="18" /> Import
-                    <input type="file" name="package" accept=".zip,.json,application/zip,application/json" data-autosubmit>
-                </label>
-            </form>
-            <a class="btn btn-soft" href="{{ route('admin.templates.export-all') }}" title="Download every template (with variants, images and fonts) as one .zip"><x-icon name="download" :size="18" /> Export all</a>
+            <details class="pop" @if ($errors->has('package')) open @endif>
+                <summary class="btn btn-soft" title="Import a .zip or .json exported from Deep Shot"><x-icon name="upload" :size="18" /> Import</summary>
+                <form method="POST" action="{{ route('admin.templates.import') }}" enctype="multipart/form-data" class="pop-panel import-form">
+                    @csrf
+                    <strong>Import templates</strong>
+                    <label class="stack">
+                        <span class="setting-label">File (.zip or .json, up to {{ \App\Services\TemplatePackage::maxUploadLabel() }})</span>
+                        <input class="input" type="file" name="package" accept=".zip,.json,application/zip,application/json" required>
+                    </label>
+                    <label class="stack">
+                        <span class="setting-label">New templates arrive as</span>
+                        <select class="select" name="status">
+                            <option value="draft">Drafts — I check them first (safest)</option>
+                            <option value="keep">Live or draft, as in the file</option>
+                        </select>
+                    </label>
+                    <label class="stack">
+                        <span class="setting-label">If a template with the same link name is already here</span>
+                        <select class="select" name="existing">
+                            <option value="copy">Add it as a new copy</option>
+                            <option value="replace">Update the one here (its old design stays in Version history)</option>
+                            <option value="skip">Skip it</option>
+                        </select>
+                    </label>
+                    <button class="btn btn-primary" type="submit"><x-icon name="upload" :size="18" /> Import</button>
+                    <p class="muted small">Brings in the designs, variants, inputs, images, fonts, videos, categories, plan access and save history. Files this site already has are reused, not saved twice. Every file is checked like a normal upload.</p>
+                </form>
+            </details>
+            <a class="btn btn-soft" href="{{ route('admin.templates.export-all') }}" title="Download every template with its variants, files, categories, plan access, save history and brand colours/fonts as one .zip"><x-icon name="download" :size="18" /> Export all</a>
             <a class="btn btn-soft" href="{{ route('admin.templates.from-image') }}" title="Upload a design and get an editable template"><x-icon name="image" :size="18" /> From an image</a>
             <a class="btn btn-primary" href="{{ route('admin.templates.create') }}"><x-icon name="plus" :size="18" /> New template</a>
         </div>
@@ -24,6 +45,7 @@
 
     @error('package')<div class="alert alert-error">{{ $message }}</div>@enderror
     @error('files')<div class="alert alert-error">{{ $message }}</div>@enderror
+    @error('ids')<div class="alert alert-error">{{ $message }}</div>@enderror
 
     <form class="toolbar" method="GET">
         <label class="search grow">
@@ -51,9 +73,20 @@
             <a class="btn btn-primary" href="{{ route('admin.templates.create') }}"><x-icon name="plus" :size="18" /> Create template</a>
         </div>
     @else
+        <form id="bulk" method="POST" action="{{ route('admin.templates.bulk') }}" class="bulk-bar" data-bulk>
+            @csrf
+            <label class="bulk-all"><input type="checkbox" data-bulk-all> Select all</label>
+            <span class="muted" data-bulk-count>Tick templates to export or publish several at once</span>
+            <span class="grow"></span>
+            <button class="btn btn-soft btn-xs" type="submit" name="action" value="export" data-bulk-btn><x-icon name="download" :size="15" /> Export</button>
+            <button class="btn btn-soft btn-xs" type="submit" name="action" value="publish" data-bulk-btn><x-icon name="globe" :size="15" /> Publish</button>
+            <button class="btn btn-ghost btn-xs" type="submit" name="action" value="unpublish" data-bulk-btn><x-icon name="eye-off" :size="15" /> Unpublish</button>
+        </form>
+
         <div class="atpl-grid">
             @foreach ($templates as $template)
                 <article class="atpl">
+                    <label class="atpl-check" title="Select"><input type="checkbox" name="ids[]" value="{{ $template->id }}" form="bulk" data-bulk-item aria-label="Select {{ $template->name }}"></label>
                     <a class="tpl-thumb" href="{{ route('admin.templates.edit', $template) }}" aria-label="Edit {{ $template->name }}">
                         <img src="{{ route('admin.templates.thumb', $template) }}?v={{ $template->version() }}" alt="" loading="lazy">
                         <span class="pill {{ $template->isPublished() ? 'pill-success' : 'pill-warning' }}">{{ $template->isPublished() ? 'Live' : 'Draft' }}</span>
@@ -88,7 +121,7 @@
                                     <x-icon :name="$template->isPublished() ? 'eye-off' : 'globe'" :size="15" /> {{ $template->isPublished() ? 'Unpublish' : 'Publish' }}
                                 </button>
                             </form>
-                            <a class="btn btn-ghost btn-xs" href="{{ route('admin.templates.export', $template) }}" title="Export (.zip with variants, images and fonts)"><x-icon name="download" :size="15" /></a>
+                            <a class="btn btn-ghost btn-xs" href="{{ route('admin.templates.export', $template) }}" title="Export this template (.zip with variants, files, plan access and save history)"><x-icon name="download" :size="15" /></a>
                             <form method="POST" action="{{ route('admin.templates.duplicate', $template) }}" class="inline-form">
                                 @csrf
                                 <button class="btn btn-ghost btn-xs" type="submit" title="Duplicate"><x-icon name="copy" :size="15" /></button>

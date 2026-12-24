@@ -314,7 +314,7 @@ class TemplateController extends Controller
     /** Brand colours shared by every template in the editor. */
     public static function palette(): array
     {
-        $colors = json_decode(Settings::get('editor.palette') ?: '[]', true);
+        $colors = json_decode(Settings::raw('editor.palette') ?: '[]', true);
 
         return is_array($colors) ? array_values(array_filter(array_map([DesignSanitizer::class, 'color'], $colors))) : [];
     }
@@ -322,7 +322,7 @@ class TemplateController extends Controller
     /** Brand fonts shown first in every font menu of the editor. */
     public static function brandFonts(): array
     {
-        $keys = json_decode(Settings::get('editor.brand_fonts') ?: '[]', true);
+        $keys = json_decode(Settings::raw('editor.brand_fonts') ?: '[]', true);
 
         return is_array($keys) ? self::validFonts($keys) : [];
     }

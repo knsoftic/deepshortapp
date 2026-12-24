@@ -193,6 +193,7 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
     Route::controller(TemplateTransferController::class)->group(function () {
         Route::get('/templates/export', 'exportAll')->name('templates.export-all');
         Route::post('/templates/import', 'import')->middleware('throttle:10,1,admin.templates.import')->name('templates.import');
+        Route::post('/templates/bulk', 'bulk')->middleware('throttle:30,1,admin.templates.bulk')->name('templates.bulk');
         Route::get('/templates/{template}/export', 'export')->name('templates.export');
     });
 
