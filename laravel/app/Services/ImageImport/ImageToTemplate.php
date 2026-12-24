@@ -292,14 +292,32 @@ class ImageToTemplate
             $sh[4] += $n;
             unset($sh);
         }
+        // How much of each shape lies along its own outer border: outlines of input boxes,
+        // buttons and cards are (almost) all border; letters have strokes inside.
+        $len = $band = [];
+        foreach ($runs as $id => [$y, $s, $e]) {
+            $root = $find($id);
+            [$x0, $y0, $x1, $y1] = $shapes[$root];
+            $t = max(3, (int) round(0.18 * ($y1 - $y0 + 1)));
+            $runLen = $e - $s + 1;
+            $len[$root] = ($len[$root] ?? 0) + $runLen;
+            $in = ($y - $y0 < $t || $y1 - $y < $t)
+                ? $runLen
+                : min($runLen, max(0, min($e, $x0 + $t - 1) - $s + 1) + max(0, $e - max($s, $x1 - $t + 1) + 1));
+            $band[$root] = ($band[$root] ?? 0) + $in;
+        }
+
         $boxes = [];
-        foreach ($shapes as [$x0, $y0, $x1, $y1, $n]) {
+        foreach ($shapes as $root => [$x0, $y0, $x1, $y1, $n]) {
             $w = $x1 - $x0 + 1;
             $h = $y1 - $y0 + 1;
             if ($h < 3 || $h > 0.25 * $ah || $w > 0.9 * $aw || $n / ($w * $h) < 0.06) {
                 continue;
             }
-            $boxes[] = [$x0, $y0, $x1, $y1, 1];
+            $outline = $h >= 8 && $band[$root] / max(1, $len[$root]) >= 0.9 && ($w >= 1.4 * $h || $h >= 0.12 * $ah);
+            if (! $outline) {
+                $boxes[] = [$x0, $y0, $x1, $y1, 1];
+            }
         }
 
         // 4. Letters → lines
@@ -417,6 +435,7 @@ class ImageToTemplate
         // Small margin: enough for soft letter edges, not enough to reach nearby boxes or lines
         $pad = max(3, (int) round(($y1 - $y0) * 0.1));
         [$x0, $y0, $x1, $y1] = $this->clampBox($x0 - $pad, $y0 - $pad, $x1 + $pad, $y1 + $pad);
+        [$x0, $y0, $x1, $y1] = $this->cleanBox($x0, $y0, $x1, $y1, (int) ceil(($y1 - $y0) * 0.6));
         [$br, $bg, $bb, $spread] = $this->borderColor($x0, $y0, $x1, $y1);
         [$bgAt, $rough] = $this->backdrop($this->img, $x0, $y0, $x1, $y1);
         $threshold = 40;
@@ -523,6 +542,7 @@ class ImageToTemplate
     {
         $m = max(4, (int) round($l['capH'] * 0.12));
         [$x0, $y0, $x1, $y1] = $this->clampBox($l['x0'] - $m, $l['y0'] - $m, $l['x1'] + $m, $l['y1'] + $m);
+        [$x0, $y0, $x1, $y1] = $this->cleanBox($x0, $y0, $x1, $y1, $l['capH']);
         $w = $x1 - $x0 + 1;
         $h = $y1 - $y0 + 1;
         $patch = imagecreatetruecolor($w, $h);
@@ -642,6 +662,53 @@ class ImageToTemplate
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /**
+     * Grows a box one pixel at a time on every side whose edge still cuts through a letter
+     * (a sharp colour step along the edge), so the backdrop model is built from clean edges.
+     */
+    private function cleanBox(int $x0, int $y0, int $x1, int $y1, int $limit): array
+    {
+        for ($i = 0; $i < $limit; $i++) {
+            $grew = false;
+            if ($y0 > 0 && $this->cuts($x0, $x1, $y0, true)) {
+                $y0--;
+                $grew = true;
+            }
+            if ($y1 < $this->H - 1 && $this->cuts($x0, $x1, $y1, true)) {
+                $y1++;
+                $grew = true;
+            }
+            if ($x0 > 0 && $this->cuts($y0, $y1, $x0, false)) {
+                $x0--;
+                $grew = true;
+            }
+            if ($x1 < $this->W - 1 && $this->cuts($y0, $y1, $x1, false)) {
+                $x1++;
+                $grew = true;
+            }
+            if (! $grew) {
+                break;
+            }
+        }
+
+        return [$x0, $y0, $x1, $y1];
+    }
+
+    /** True when a row ($row) or column of pixels has a sharp step (an edge of a letter or line). */
+    private function cuts(int $from, int $to, int $at, bool $row): bool
+    {
+        $prev = null;
+        for ($i = $from; $i <= $to; $i++) {
+            $c = $row ? imagecolorat($this->img, $i, $at) : imagecolorat($this->img, $at, $i);
+            if ($prev !== null && max(abs((($c >> 16) & 255) - (($prev >> 16) & 255)), abs((($c >> 8) & 255) - (($prev >> 8) & 255)), abs(($c & 255) - ($prev & 255))) > 28) {
+                return true;
+            }
+            $prev = $c;
+        }
+
+        return false;
+    }
 
     /**
      * Backdrop model of a box from its four edges: the colour each inside pixel would have
