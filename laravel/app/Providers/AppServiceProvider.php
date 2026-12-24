@@ -16,7 +16,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Image → template: words are read by Claude when the SDK and a key are set up
+        $this->app->bind(\App\Services\ImageImport\TextReader::class, \App\Services\ImageImport\ClaudeTextReader::class);
     }
 
     /**

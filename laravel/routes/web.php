@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeviceRequestController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\TemplateController as AdminTemplateController;
+use App\Http\Controllers\Admin\TemplateImageController;
 use App\Http\Controllers\Admin\TemplateTransferController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\DeviceLockController;
@@ -117,6 +118,9 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::post('/templates/import', 'import')->middleware('throttle:10,1')->name('templates.import');
         Route::get('/templates/{template}/export', 'export')->name('templates.export');
     });
+
+    Route::get('/templates/from-image', [TemplateImageController::class, 'create'])->name('templates.from-image');
+    Route::post('/templates/from-image', [TemplateImageController::class, 'store'])->middleware('throttle:20,1')->name('templates.from-image.store');
 
     Route::controller(AdminTemplateController::class)->group(function () {
         Route::get('/templates', 'index')->name('templates.index');

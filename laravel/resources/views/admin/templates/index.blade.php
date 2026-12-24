@@ -17,6 +17,7 @@
                 </label>
             </form>
             <a class="btn btn-soft" href="{{ route('admin.templates.export-all') }}" title="Download every template (with variants, images and fonts) as one .zip"><x-icon name="download" :size="18" /> Export all</a>
+            <a class="btn btn-soft" href="{{ route('admin.templates.from-image') }}" title="Upload a design and get an editable template"><x-icon name="image" :size="18" /> From an image</a>
             <a class="btn btn-primary" href="{{ route('admin.templates.create') }}"><x-icon name="plus" :size="18" /> New template</a>
         </div>
     </div>

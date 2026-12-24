@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Optional: reads the words when an admin builds a template from an image
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'profile' => env('ANTHROPIC_PROFILE'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-opus-5-6'),
+    ],
+
 ];

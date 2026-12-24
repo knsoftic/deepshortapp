@@ -177,4 +177,27 @@
         sizeW.value = w;
         sizeH.value = h;
     }));
+
+    /* 10. Template from an image: preview, name from the file, busy button while it works */
+    const imageInput = document.querySelector('[data-image-input]');
+    if (imageInput) {
+        const preview = document.querySelector('[data-image-preview]');
+        const nameInput = document.querySelector('[data-image-name]');
+        imageInput.addEventListener('change', () => {
+            const file = imageInput.files[0];
+            if (!file) return;
+            if (preview.src) URL.revokeObjectURL(preview.src);
+            preview.src = URL.createObjectURL(file);
+            preview.hidden = false;
+            if (!nameInput.value) {
+                nameInput.value = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').slice(0, 120);
+            }
+        });
+    }
+    $$('form[data-busy-form]').forEach((form) => form.addEventListener('submit', () => {
+        const button = form.querySelector('[data-busy-label]');
+        if (!button) return;
+        button.disabled = true;
+        button.textContent = button.dataset.busyLabel;
+    }));
 })();

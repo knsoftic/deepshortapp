@@ -29,7 +29,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
         //
     })->create();
 
-// The web root sits next to this folder: Deep Short/public
-$app->usePublicPath(dirname(__DIR__, 2).'/public');
+// The web root sits next to this folder: Deep Short/public locally,
+// public_html on cPanel hosting (laravel/ stays outside the web root).
+$root = dirname(__DIR__, 2);
+$app->usePublicPath(is_dir($root.'/public_html') && ! is_dir($root.'/public') ? $root.'/public_html' : $root.'/public');
 
 return $app;
