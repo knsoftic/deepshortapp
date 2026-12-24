@@ -110,7 +110,7 @@
                     <div class="unlock-card">
                         <span class="start-icon"><x-icon name="crown" :size="20" /></span>
                         <div class="grow stack-sm">
-                            <strong>Premium template</strong>
+                            <strong>Premium {{ \App\Support\Settings::word(1, true) }}</strong>
                             <small>Try it in the preview. To download it, get a plan that includes it.</small>
                             <div class="row wrap">
                                 @forelse ($unlockPlans as $unlock)

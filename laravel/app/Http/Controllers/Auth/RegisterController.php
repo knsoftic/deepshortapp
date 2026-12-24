@@ -30,7 +30,7 @@ class RegisterController extends Controller
         FormGuard::check($request);
 
         $key = 'register:'.$request->ip();
-        if (RateLimiter::tooManyAttempts($key, 5)) {
+        if (RateLimiter::tooManyAttempts($key, 20)) { // mobile networks share one IP between many people
             throw ValidationException::withMessages([
                 'whatsapp' => 'Too many accounts created from this network. Try again later.',
             ]);

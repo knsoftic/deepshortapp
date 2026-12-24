@@ -71,12 +71,17 @@ class TemplateController extends Controller
         $template = $this->liveTemplate($slug, $request->user());
         [$values, $photos] = $this->inputs($request, $template, false);
 
+        // The live preview is only a demo: always marked "PREVIEW", small and compressed,
+        // so a screenshot of it is no use. The clean, full-size image comes only from Generate.
         $image = $renderer->render($template->design(), $values, $photos, [
             'placeholders' => true,
-            'watermark' => self::watermark($request->user(), $template),
+            'watermark' => true,
         ]);
 
-        return response($renderer->encode($renderer->scaleTo($image, 720), 'jpg'), 200, ['Content-Type' => 'image/jpeg']);
+        return response($renderer->encode($renderer->scaleTo($image, 600), 'jpg', 72), 200, [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'no-store, private, max-age=0',
+        ]);
     }
 
     /** Final full-size image, saved to My Designs. */

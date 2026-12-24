@@ -113,7 +113,7 @@ class TemplateRenderer
         return $design;
     }
 
-    public function encode(GdImage $image, string $format = 'png'): string
+    public function encode(GdImage $image, string $format = 'png', int $quality = 92): string
     {
         ob_start();
 
@@ -122,7 +122,7 @@ class TemplateRenderer
             imagefilledrectangle($flat, 0, 0, imagesx($image) - 1, imagesy($image) - 1, imagecolorallocate($flat, 255, 255, 255));
             imagecopy($flat, $image, 0, 0, 0, 0, imagesx($image), imagesy($image));
             imageinterlace($flat, true);
-            imagejpeg($flat, null, 92);
+            imagejpeg($flat, null, max(30, min(100, $quality)));
         } else {
             imagesavealpha($image, true);
             imagepng($image, null, 6);

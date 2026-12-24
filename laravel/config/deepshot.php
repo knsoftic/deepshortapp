@@ -30,6 +30,7 @@ return [
         'grace_seconds' => 90,
         // Most devices one account may use. Every device after the first needs an admin's approval.
         'max_devices' => (int) env('DS_MAX_DEVICES', 2),
+        'admin_max_devices' => (int) env('DS_ADMIN_MAX_DEVICES', 5),
     ],
 
     /*

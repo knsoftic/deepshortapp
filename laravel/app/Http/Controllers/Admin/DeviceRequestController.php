@@ -34,8 +34,8 @@ class DeviceRequestController extends Controller
         $user = $deviceRequest->user;
 
         if ($request->input('as') === 'add') {
-            if (DeviceGuard::deviceCount($user) >= DeviceGuard::maxDevices()) {
-                return back()->withErrors(['device' => "{$user->name} already has ".DeviceGuard::maxDevices().' devices. Remove one on their profile first, or approve as a move.']);
+            if (DeviceGuard::deviceCount($user) >= DeviceGuard::maxDevices($user)) {
+                return back()->withErrors(['device' => "{$user->name} already has ".DeviceGuard::maxDevices($user).' devices. Remove one on their profile first, or approve as a move.']);
             }
             if ($user->device_hash !== null && hash_equals($user->device_hash, $deviceRequest->device_hash)) {
                 $deviceRequest->update(['status' => 'approved', 'resolved_at' => now()]);

@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', $current?->name ?? 'Templates')
+@section('title', $current?->name ?? \App\Support\Settings::word())
 
 @section('content')
     <form class="search-bar" method="GET" action="{{ route('templates') }}" role="search">
         @if ($current)<input type="hidden" name="category" value="{{ $current->slug }}">@endif
         <x-icon name="search" :size="18" />
-        <input type="search" name="q" value="{{ $search }}" placeholder="Search templates" maxlength="60" aria-label="Search templates">
+        <input type="search" name="q" value="{{ $search }}" placeholder="Search {{ \App\Support\Settings::word(null, true) }}" maxlength="60" aria-label="Search {{ \App\Support\Settings::word(null, true) }}">
     </form>
 
     @if ($categories->isNotEmpty())
@@ -21,7 +21,7 @@
     @if ($templates->isEmpty())
         <div class="empty">
             <span class="empty-icon"><x-icon name="grid" :size="34" /></span>
-            <h2>{{ $search !== '' ? 'Nothing found' : 'No templates yet' }}</h2>
+            <h2>{{ $search !== '' ? 'Nothing found' : 'No '.\App\Support\Settings::word(null, true).' yet' }}</h2>
             <p>{{ $search !== '' ? 'Try another word or category.' : $site['templates.empty'] }}</p>
         </div>
     @else

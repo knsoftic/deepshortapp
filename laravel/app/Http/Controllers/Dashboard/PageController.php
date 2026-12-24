@@ -22,9 +22,13 @@ class PageController extends Controller
 
     public function plans(Request $request): View
     {
+        $live = fn ($q) => $q->published();
+        $list = fn ($q) => $q->published()->with('category:id,name')->orderBy('name')->select('templates.id', 'templates.name', 'templates.slug', 'templates.category_id', 'templates.width', 'templates.height', 'templates.updated_at');
+
         return view('pages.plans', [
-            'plans' => \App\Models\Plan::forSale()->withCount('templates')->get(),
-            'freePlan' => \App\Models\Plan::where('is_free', true)->withCount('templates')->first(),
+            // Each plan lists its live templates, so people can see what they get before paying
+            'plans' => \App\Models\Plan::forSale()->withCount(['templates' => $live])->with(['templates' => $list])->get(),
+            'freePlan' => \App\Models\Plan::where('is_free', true)->withCount(['templates' => $live])->with(['templates' => $list])->first(),
             'payments' => $request->user()->payments()->latest()->limit(5)->get(),
             'subscription' => $request->user()->activeSubscription(),
         ]);

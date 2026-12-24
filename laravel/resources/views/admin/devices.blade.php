@@ -6,7 +6,7 @@
     <div class="page-head">
         <div>
             <h2>Device change requests</h2>
-            <p>When someone signs in on a new phone or computer, their account stays locked there until you approve it here: either move the account to the new device, or let them use both (up to {{ $maxDevices }} devices).</p>
+            <p>When someone signs in on a new phone or computer, their account stays locked there until you approve it here: either move the account to the new device, or let them use both (up to {{ $maxDevices }} devices, {{ \App\Security\DeviceGuard::maxDevices(auth()->user()) }} for admins).</p>
         </div>
     </div>
 
@@ -33,12 +33,12 @@
                         <div><x-icon name="chevron-right" :size="18" /> New: <strong>{{ $request->device_label }}</strong> <span class="device-id">{{ $shortId($request->device_hash) }}</span> <small>{{ $request->ip_address }} · {{ $request->created_at->diffForHumans() }}</small></div>
                     </div>
                     <div class="row">
-                        @php $full = \App\Security\DeviceGuard::deviceCount($request->user) >= $maxDevices; @endphp
-                        @if ($maxDevices > 1)
+                        @php $limit = \App\Security\DeviceGuard::maxDevices($request->user); $full = \App\Security\DeviceGuard::deviceCount($request->user) >= $limit; @endphp
+                        @if ($limit > 1)
                             <form method="POST" action="{{ route('admin.devices.approve', $request) }}" class="inline-form" data-confirm="Let {{ $request->user->name }} use {{ $request->device_label }} as well? Both devices will work.">
                                 @csrf
                                 <input type="hidden" name="as" value="add">
-                                <button class="btn {{ $request->type === 'add' ? 'btn-success' : 'btn-soft' }} btn-sm" type="submit" @disabled($full) @if ($full) title="Already {{ $maxDevices }} devices" @endif><x-icon name="plus" :size="16" /> Allow both</button>
+                                <button class="btn {{ $request->type === 'add' ? 'btn-success' : 'btn-soft' }} btn-sm" type="submit" @disabled($full) @if ($full) title="Already {{ $limit }} devices" @endif><x-icon name="plus" :size="16" /> Allow both</button>
                             </form>
                         @endif
                         <form method="POST" action="{{ route('admin.devices.approve', $request) }}" class="inline-form" data-confirm="Move {{ $request->user->name }} to {{ $request->device_label }}? The old device will be signed out.">

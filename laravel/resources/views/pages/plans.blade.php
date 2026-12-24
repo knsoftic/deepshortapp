@@ -30,11 +30,12 @@
                     <h3>{{ $plan->name }}</h3>
                     <p class="plan-price"><strong>{{ $plan->priceLabel() }}</strong> <span>/ {{ $plan->lengthLabel() }}</span></p>
                     <ul class="checks">
-                        <li><x-icon name="check" :size="18" /> {{ $plan->templates_count }} {{ Str::plural('template', $plan->templates_count) }}</li>
+                        <li><x-icon name="check" :size="18" /> {{ $plan->templates_count }} {{ \App\Support\Settings::word($plan->templates_count, true) }}</li>
                         @foreach ($plan->featureList() as $feature)
                             <li><x-icon name="check" :size="18" /> {{ $feature }}</li>
                         @endforeach
                     </ul>
+                    @include('partials.plan-templates', ['plan' => $plan])
                     <a class="btn {{ $featured ? 'btn-primary' : 'btn-outline' }} btn-block" href="{{ route('checkout', $plan) }}">
                         {{ $subscription && $subscription->plan_id === $plan->id ? 'Add more days' : 'Get '.$plan->name }}
                     </a>
@@ -44,7 +45,10 @@
     @endif
 
     @if ($freePlan)
-        <p class="muted-note"><x-icon name="sparkle" :size="16" /> {{ $freePlan->templates_count }} {{ Str::plural('template', $freePlan->templates_count) }} are free for everyone{{ $freePlan->watermark ? ', with a small watermark' : '' }}.</p>
+        <div class="free-templates">
+            <p class="muted-note"><x-icon name="sparkle" :size="16" /> {{ $freePlan->templates_count }} {{ \App\Support\Settings::word($freePlan->templates_count, true) }} are free for everyone{{ $freePlan->watermark ? ', with a small watermark' : '' }}.</p>
+            @include('partials.plan-templates', ['plan' => $freePlan])
+        </div>
     @endif
 
     @if ($payments->isNotEmpty())

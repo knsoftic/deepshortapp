@@ -98,7 +98,7 @@
                         <button class="btn btn-outline btn-sm" type="submit"><x-icon name="refresh" :size="16" /> Unlink device</button>
                     </form>
                     @if ($extraDevices->isNotEmpty())
-                        <h4 class="sub-head">Also allowed ({{ $extraDevices->count() + ($user->device_hash ? 1 : 0) }} of {{ \App\Security\DeviceGuard::maxDevices() }} devices)</h4>
+                        <h4 class="sub-head">Also allowed ({{ $extraDevices->count() + ($user->device_hash ? 1 : 0) }} of {{ \App\Security\DeviceGuard::maxDevices($user) }} devices)</h4>
                         <ul class="list">
                             @foreach ($extraDevices as $extra)
                                 <li>

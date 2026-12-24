@@ -22,7 +22,9 @@ class Settings
     public const FIELDS = [
         'Branding' => [
             'brand.name' => ['App name', 'text', 'Deep Shot', 'Shown in the sidebar, page titles and on the login page.'],
-            'brand.tagline' => ['Tagline', 'text', 'Create stunning images in seconds', 'Short line under the name on the login page.'],
+            'brand.tagline' => ['Tagline', 'text', 'Create stunning images in seconds', 'Short line under the name on the login and sign-up pages. Leave empty to hide.'],
+            'brand.item' => ['Users call one design', 'text', 'Template', 'The word users see instead of "template", e.g. Design, Card or Picture. The admin panel keeps "Templates".'],
+            'brand.items' => ['Users call many designs', 'text', 'Templates', 'Plural of the word above, e.g. Designs, Cards or Pictures.'],
         ],
         'Theme' => [
             'theme.default' => ['User side theme', 'theme', 'blue', 'Used for users and on the login pages. Light / dark follows each device.'],
@@ -36,9 +38,9 @@ class Settings
         ],
         'Login & sign up' => [
             'auth.login_title' => ['Login heading', 'text', 'Welcome back', ''],
-            'auth.login_subtitle' => ['Login sub-heading', 'text', 'Sign in to continue', ''],
+            'auth.login_subtitle' => ['Login sub-heading', 'text', 'Log in to keep creating.', 'Leave empty to hide.'],
             'auth.register_title' => ['Sign up heading', 'text', 'Create your account', ''],
-            'auth.register_subtitle' => ['Sign up sub-heading', 'text', 'Your account will be locked to this device for safety.', ''],
+            'auth.register_subtitle' => ['Sign up sub-heading', 'text', 'Your account will be locked to this device for safety.', 'Leave empty to hide.'],
             'auth.country_code' => ['Default country code', 'text', '92', 'Added to WhatsApp numbers typed with a leading 0 (92 = Pakistan).'],
         ],
         'Home page' => [
@@ -108,6 +110,19 @@ class Settings
     public static function get(string $key): string
     {
         return self::all()[$key] ?? '';
+    }
+
+    /**
+     * The word users see for templates (set in Site settings): word() = "Templates",
+     * word(1) = "Template", word(3, lower: true) = "templates".
+     */
+    public static function word(?int $count = null, bool $lower = false): string
+    {
+        $one = trim(self::get('brand.item')) ?: 'Template';
+        $many = trim(self::get('brand.items')) ?: 'Templates';
+        $word = $count === 1 ? $one : $many;
+
+        return $lower ? mb_strtolower($word) : $word;
     }
 
     /** Any stored value, also keys outside the settings form (ai.*, admin.owner…). Not shared with views. */

@@ -93,6 +93,34 @@ class PlansAndPaymentsTest extends TestCase
         $this->assertTrue(Subscriptions::canUse($this->user('admin'), $premium));
     }
 
+    public function test_each_plan_lists_the_live_templates_it_unlocks(): void
+    {
+        $monthly = $this->monthly();
+        $monthly->templates()->syncWithoutDetaching([$this->template('Eid Card')->id, $this->template('Wedding Card')->id]);
+        $draft = Template::create(['name' => 'Secret Draft', 'slug' => 'secret-draft', 'width' => 400, 'height' => 500, 'layers' => [], 'status' => 'draft']);
+        $monthly->templates()->syncWithoutDetaching([$draft->id]);
+
+        $this->actingAs($this->user())->get('/plans')
+            ->assertOk()
+            ->assertSee('See 2 templates')
+            ->assertSee('Templates in '.$monthly->name)
+            ->assertSeeInOrder(['Eid Card', 'Wedding Card'])
+            ->assertDontSee('Secret Draft');
+    }
+    public function test_users_see_the_word_the_admin_picked_for_templates(): void
+    {
+        $this->monthly()->templates()->syncWithoutDetaching([$this->template('Eid Card')->id, $this->template('Wedding Card')->id]);
+        \App\Support\Settings::save(['brand.item' => 'Design', 'brand.items' => 'Designs']);
+
+        $this->actingAs($this->user())->get('/plans')
+            ->assertOk()
+            ->assertSee('See 2 designs')
+            ->assertSee('Designs in '.$this->monthly()->name)
+            ->assertDontSee('See 2 templates');
+
+        $this->get('/templates')->assertOk()->assertSee('Search designs');
+    }
+
     public function test_gateway_checkout_opens_the_payment_page(): void
     {
         Http::fake(['payment.skpay.pro/api/pkr/payin/create' => Http::response(['code' => '200', 'msg' => 'SUCCESS', 'data' => [

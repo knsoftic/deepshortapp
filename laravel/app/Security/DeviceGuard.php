@@ -314,9 +314,14 @@ class DeviceGuard
         return null;
     }
 
-    public static function maxDevices(): int
+    /** How many devices one account may use. Admins work from a computer and phones, so they get more. */
+    public static function maxDevices(?User $user = null): int
     {
-        return max(1, (int) config('deepshot.device.max_devices', 2));
+        $limit = $user !== null && $user->isAdmin()
+            ? config('deepshot.device.admin_max_devices', 5)
+            : config('deepshot.device.max_devices', 2);
+
+        return max(1, (int) $limit);
     }
 
     /** First device (if linked) plus approved extra devices. */

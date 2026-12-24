@@ -28,7 +28,7 @@ class AccountController extends Controller
         return view('pages.account', [
             'user' => $user,
             'devices' => $devices,
-            'maxDevices' => DeviceGuard::maxDevices(),
+            'maxDevices' => DeviceGuard::maxDevices($user),
             'themes' => \App\Support\Settings::enabled('theme.user_choice') ? \App\Support\Settings::THEMES : [],
             'myTheme' => \App\Support\Settings::themeFor($user),
             'subscription' => $user->activeSubscription(),

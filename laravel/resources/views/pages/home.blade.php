@@ -15,7 +15,7 @@
 
     <form class="search-bar" method="GET" action="{{ route('templates') }}" role="search">
         <x-icon name="search" :size="20" />
-        <input type="search" name="q" placeholder="Search templates" aria-label="Search templates" enterkeyhint="search">
+        <input type="search" name="q" placeholder="Search {{ \App\Support\Settings::word(null, true) }}" aria-label="Search {{ \App\Support\Settings::word(null, true) }}" enterkeyhint="search">
     </form>
 
     @if ($categories->isNotEmpty())

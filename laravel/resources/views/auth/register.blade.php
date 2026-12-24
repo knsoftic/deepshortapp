@@ -3,8 +3,10 @@
 @section('title', 'Create account')
 
 @section('content')
-    <h1 class="auth-title">Create your account</h1>
-    <p class="auth-sub">Design cards and shots in seconds.</p>
+    <h1 class="auth-title">{{ ($site['auth.register_title'] ?? '') ?: 'Create your account' }}</h1>
+    @if (filled($site['auth.register_subtitle'] ?? ''))
+        <p class="auth-sub">{{ $site['auth.register_subtitle'] }}</p>
+    @endif
 
     @include('partials.flash')
 

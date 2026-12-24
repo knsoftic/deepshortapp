@@ -226,6 +226,7 @@ img { max-width: 100%; display: block; -webkit-user-drag: none; user-select: non
 .brand-center { justify-content: center; margin-bottom: 22px; }
 .brand-stack { flex-direction: column; gap: 12px; margin-bottom: 28px; }
 .brand-stack .wordmark { font-size: 28px; }
+.auth-tagline { margin: -4px 0 0; color: var(--muted); font-size: 14px; text-align: center; }
 .brand-logo { border-radius: 12px; }
 .brand-name { font-size: 19px; }
 .auth-title { font-size: 24px; text-align: center; letter-spacing: -.02em; }
@@ -1138,3 +1139,19 @@ a.chip { color: var(--text); }
 .sub-head { margin: 16px 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .device-choice { display: grid; gap: 10px; }
 .device-choice small { text-align: center; }
+
+/* Popup sheet (plan templates) */
+.sheet-dialog { width: min(520px, calc(100% - 24px)); max-height: min(82vh, 760px); padding: 0; border: 0; border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
+.sheet-dialog::backdrop { background: rgb(12 12 30 / 55%); }
+.sheet-body { display: grid; gap: 12px; padding: 18px; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sheet-head h3 { font-size: 18px; }
+.plan-tpl-list { display: grid; gap: 8px; max-height: 52vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.plan-tpl-list a { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 8px; border-radius: 12px; background: var(--surface-2); color: var(--text); text-decoration: none; }
+.plan-tpl-list a:hover { background: var(--primary-soft); }
+.plan-tpl-list img { flex: none; width: 46px; height: 58px; object-fit: contain; border-radius: 6px; background: var(--surface); -webkit-user-drag: none; user-select: none; }
+.plan-tpl-list span { display: grid; flex: 1; min-width: 0; }
+.plan-tpl-list strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-tpl-list small { color: var(--muted); }
+.plan-tpl-list .icon { flex: none; color: var(--muted); }
+.free-templates { display: grid; gap: 10px; }

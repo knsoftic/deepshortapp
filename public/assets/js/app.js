@@ -241,4 +241,14 @@
         document.querySelector("[data-check-all]")?.addEventListener("click", () => setAll(true));
         document.querySelector("[data-check-none]")?.addEventListener("click", () => setAll(false));
     }
+
+    /* Popups: a button with data-dialog-open="id" opens that <dialog>; the close button or a tap outside closes it */
+    $$('[data-dialog-open]').forEach((button) => {
+        const dialog = document.getElementById(button.dataset.dialogOpen);
+        if (!dialog || typeof dialog.showModal !== 'function') return;
+        button.addEventListener('click', () => dialog.showModal());
+        dialog.addEventListener('click', (event) => {
+            if (event.target === dialog || event.target.closest('[data-dialog-close]')) dialog.close();
+        });
+    });
 })();

@@ -3,8 +3,10 @@
 @section('title', 'Log in')
 
 @section('content')
-    <h1 class="auth-title">Welcome back</h1>
-    <p class="auth-sub">Log in to keep creating.</p>
+    <h1 class="auth-title">{{ ($site['auth.login_title'] ?? '') ?: 'Welcome back' }}</h1>
+    @if (filled($site['auth.login_subtitle'] ?? ''))
+        <p class="auth-sub">{{ $site['auth.login_subtitle'] }}</p>
+    @endif
 
     @include('partials.flash')
 

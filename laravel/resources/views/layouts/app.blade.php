@@ -21,7 +21,7 @@
         ['route' => 'admin.settings.index', 'match' => 'admin.settings.*', 'label' => 'Site settings', 'icon' => 'settings'],
     ] : [
         ['route' => 'home', 'match' => 'home', 'label' => 'Home', 'icon' => 'home'],
-        ['route' => 'templates', 'match' => 'templates|studio.*', 'label' => 'Templates', 'icon' => 'grid'],
+        ['route' => 'templates', 'match' => 'templates|studio.*', 'label' => \App\Support\Settings::word(), 'icon' => 'grid'],
         ['route' => 'designs', 'match' => 'designs', 'label' => 'My Designs', 'icon' => 'image'],
         ['route' => 'plans', 'match' => 'plans', 'label' => 'Plans', 'icon' => 'crown'],
         ['route' => 'account', 'match' => 'account', 'label' => 'Account', 'icon' => 'user'],
@@ -35,7 +35,7 @@
         ['route' => 'admin.payments.index', 'match' => 'admin.payments.*|admin.payment-settings.*', 'label' => 'Payments', 'icon' => 'wallet'],
     ] : [
         ['route' => 'home', 'match' => 'home', 'label' => 'Home', 'icon' => 'home'],
-        ['route' => 'templates', 'match' => 'templates|studio.*', 'label' => 'Templates', 'icon' => 'grid'],
+        ['route' => 'templates', 'match' => 'templates|studio.*', 'label' => \App\Support\Settings::word(), 'icon' => 'grid'],
         'create',
         ['route' => 'designs', 'match' => 'designs', 'label' => 'Designs', 'icon' => 'image'],
         ['route' => 'account', 'match' => 'account', 'label' => 'Account', 'icon' => 'user'],

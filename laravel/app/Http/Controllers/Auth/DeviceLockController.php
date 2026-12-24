@@ -40,8 +40,8 @@ class DeviceLockController extends Controller
             'currentId' => DeviceGuard::currentShortId($request),
             'requested' => $requested,
             'extras' => $user->extraDevices()->get(),
-            'canAdd' => DeviceGuard::maxDevices() > 1,
-            'maxDevices' => DeviceGuard::maxDevices(),
+            'canAdd' => DeviceGuard::maxDevices($user) > 1,
+            'maxDevices' => DeviceGuard::maxDevices($user),
         ]);
     }
 
@@ -54,7 +54,7 @@ class DeviceLockController extends Controller
             return redirect()->route('login');
         }
 
-        $type = $request->input('type') === 'add' && DeviceGuard::maxDevices() > 1 ? 'add' : 'move';
+        $type = $request->input('type') === 'add' && DeviceGuard::maxDevices($user) > 1 ? 'add' : 'move';
 
         DeviceChangeRequest::updateOrCreate(
             ['user_id' => $user->getKey(), 'status' => 'pending'],
