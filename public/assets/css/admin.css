@@ -263,15 +263,13 @@ a.stat:hover { transform: translateY(-2px); }
 .theme-option input:focus-visible + .theme-card { box-shadow: 0 0 0 4px var(--primary-soft); }
 .swatch-violet { background: linear-gradient(135deg, #7c3aed, #4f46e5 55%, #2563eb); }
 .swatch-ocean { background: linear-gradient(135deg, #0891b2, #0284c7 55%, #2563eb); }
-.swatch-sunset { background: linear-gradient(135deg, #e11d48, #f43f5e 55%, #f97316); }
-.swatch-emerald { background: linear-gradient(135deg, #047857, #059669 55%, #0d9488); }
 
 @media (min-width: 640px) {
     .stat-grid { grid-template-columns: repeat(4, 1fr); }
     .atpl-grid { grid-template-columns: repeat(3, 1fr); }
     .size-grid { grid-template-columns: repeat(4, 1fr); }
     .asset-grid { grid-template-columns: repeat(4, 1fr); }
-    .theme-picker { grid-template-columns: repeat(4, 1fr); }
+    .theme-picker { grid-template-columns: repeat(2, 1fr); }
     .cat-row form { grid-template-columns: 2fr 1fr 1fr 80px auto auto; }
     .welcome { grid-template-columns: 1fr auto; align-items: end; padding: 30px; }
 }

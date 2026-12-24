@@ -35,7 +35,7 @@ class AppServiceProvider extends ServiceProvider
             $user = auth()->user();
 
             $view->with('site', Settings::all());
-            $view->with('skin', Settings::themeFor($user));
+            $view->with('skin', Settings::themeFor($user, (bool) $user?->isAdmin() && request()->routeIs('admin.*')));
 
             if ($user?->isAdmin() && request()->routeIs('admin.*')) {
                 static $pending = null;

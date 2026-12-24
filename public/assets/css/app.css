@@ -62,12 +62,8 @@
 
 /* Colour themes (Admin → Site settings, or each user on the Account page) */
 [data-skin="ocean"] { --brand-1: #0891b2; --brand-2: #0284c7; --brand-3: #2563eb; --primary: #0369a1; --primary-soft: #e0f2fe; }
-[data-skin="sunset"] { --brand-1: #e11d48; --brand-2: #f43f5e; --brand-3: #f97316; --primary: #e11d48; --primary-soft: #ffe4e6; }
-[data-skin="emerald"] { --brand-1: #047857; --brand-2: #059669; --brand-3: #0d9488; --primary: #047857; --primary-soft: #d1fae5; }
 @media (prefers-color-scheme: dark) {
     [data-skin="ocean"]:not([data-theme="light"]) { --primary: #38bdf8; --primary-soft: #0c2a3d; }
-    [data-skin="sunset"]:not([data-theme="light"]) { --primary: #fb7185; --primary-soft: #3b1420; }
-    [data-skin="emerald"]:not([data-theme="light"]) { --primary: #34d399; --primary-soft: #0d2f24; }
 }
 /* 2. Base --------------------------------------------------------------- */
 *, *::before, *::after { box-sizing: border-box; }
