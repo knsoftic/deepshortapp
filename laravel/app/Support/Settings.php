@@ -73,6 +73,7 @@ class Settings
             'contact.whatsapp' => ['WhatsApp number', 'text', '', 'With country code, e.g. 923001234567. Leave empty to hide WhatsApp.'],
             'contact.telegram' => ['Telegram username', 'text', '', 'Without @. Leave empty to hide Telegram.'],
             'contact.chat' => ['Live chat', 'toggle', '1', 'Users can message you inside the app; you get a notification.'],
+            'contact.chat_keep' => ['Clear chats automatically', 'select:0=Never (clear by hand on the Chat page),7=Messages older than 1 week,30=Messages older than 1 month,90=Messages older than 3 months', '0', 'Old messages, pictures and voice notes are deleted to save server space. Nothing is deleted while this is Never.'],
             'contact.message' => ['Message text', 'textarea', "Assalam o Alaikum, I need help with Deep Shot.\n\nName: {name}\nWhatsApp: {whatsapp}\nPlan: {plan}\nUser ID: {id}", 'Written for the user before they send it on WhatsApp or Telegram. {name}, {whatsapp}, {plan} and {id} become their details.'],
         ],
     ];

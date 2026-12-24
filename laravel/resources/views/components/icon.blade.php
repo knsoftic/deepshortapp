@@ -58,6 +58,9 @@
     @case('telegram')<path d="M21.5 3.5 2.8 10.7c-.8.3-.8 1.4 0 1.6l4.7 1.6 1.8 5.6c.2.7 1.1.9 1.6.4l2.6-2.4 4.8 3.5c.6.4 1.4.1 1.6-.6L22.8 4.8c.2-.9-.6-1.6-1.3-1.3Z"/><path d="m7.5 13.9 9.8-6.2-6.9 7.2"/>@break
     @case('bell')<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>@break
     @case('send')<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>@break
+    @case('mic')<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>@break
+    @case('play')<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>@break
+    @case('pause')<rect x="6.5" y="5" width="3.5" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="3.5" height="14" rx="1" fill="currentColor"/>@break
     @case('refresh')<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/>@break
     @default<circle cx="12" cy="12" r="9"/>
 @endswitch

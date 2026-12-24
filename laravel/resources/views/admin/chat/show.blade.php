@@ -22,11 +22,7 @@
             <p class="chat-hint" data-empty @if (count($messages)) hidden @endif>No messages yet.</p>
         </div>
 
-        <form class="chat-compose" data-compose>
-            <textarea name="body" rows="1" maxlength="2000" placeholder="Reply to {{ $person->name }}" aria-label="Reply" required></textarea>
-            <button class="btn btn-primary chat-send" type="submit" aria-label="Send"><x-icon name="send" :size="18" /></button>
-        </form>
-        <p class="field-error" data-chat-error hidden></p>
+        @include('partials.chat-compose', ['max' => 2000, 'placeholder' => 'Reply to '.$person->name])
     </section>
 
     <script type="application/json" id="chat-initial">@json($messages)</script>

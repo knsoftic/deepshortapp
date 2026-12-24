@@ -88,6 +88,7 @@ Route::middleware(['auth', 'device.session'])->group(function () {
     Route::get('/chat', [ChatController::class, 'show'])->name('chat');
     Route::get('/chat/messages', [ChatController::class, 'messages'])->middleware('throttle:40,1')->name('chat.messages');
     Route::post('/chat', [ChatController::class, 'store'])->middleware('throttle:15,1')->name('chat.store');
+    Route::get('/chat/files/{message}', [ChatController::class, 'file'])->middleware('throttle:240,1')->name('chat.file');
 
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });
@@ -158,6 +159,8 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
 
     Route::controller(AdminChatController::class)->group(function () {
         Route::get('/chat', 'index')->name('chat.index');
+        Route::get('/chat/files/{message}', 'file')->middleware('throttle:240,1')->name('chat.file');
+        Route::post('/chat/clear', 'clear')->middleware('throttle:5,1')->name('chat.clear');
         Route::get('/chat/{user}', 'show')->name('chat.show');
         Route::get('/chat/{user}/messages', 'messages')->middleware('throttle:60,1')->name('chat.messages');
         Route::post('/chat/{user}', 'store')->middleware('throttle:30,1')->name('chat.store');

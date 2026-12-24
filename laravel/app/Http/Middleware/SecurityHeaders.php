@@ -39,7 +39,9 @@ class SecurityHeaders
         $headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $headers->set('Cross-Origin-Opener-Policy', 'same-origin');
         $headers->set('Cross-Origin-Resource-Policy', 'same-origin');
-        $headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+        // The microphone is allowed only on the chat screens (voice notes)
+        $mic = $request->routeIs('chat', 'admin.chat.show') ? 'microphone=(self)' : 'microphone=()';
+        $headers->set('Permissions-Policy', "camera=(), {$mic}, geolocation=(), payment=(), usb=(), interest-cohort=()");
 
         if ($request->isSecure()) {
             $headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');

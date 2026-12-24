@@ -5,10 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ChatMessage;
 use App\Models\User;
+use App\Services\ChatFiles;
+use App\Support\Settings;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /** Admins read and answer every user's conversation. */
 class ChatController extends Controller
@@ -24,7 +28,10 @@ class ChatController extends Controller
         $last = ChatMessage::whereIn('id', $threads->pluck('last_id'))->get()->keyBy('id');
         $users = User::whereIn('id', $threads->pluck('user_id'))->get()->keyBy('id');
 
-        return view('admin.chat.index', compact('threads', 'last', 'users'));
+        $keep = (int) Settings::get('contact.chat_keep');
+        $total = ChatMessage::count();
+
+        return view('admin.chat.index', compact('threads', 'last', 'users', 'keep', 'total'));
     }
 
     public function show(User $user): View
@@ -43,13 +50,24 @@ class ChatController extends Controller
 
     public function store(Request $request, User $user): JsonResponse
     {
-        $data = $request->validate(['body' => ['required', 'string', 'max:2000']]);
-        $body = trim(str_replace("\r\n", "\n", $data['body']));
-        abort_if($body === '', 422);
-
-        $message = ChatMessage::create(['user_id' => $user->id, 'from_admin' => true, 'admin_id' => $request->user()->id, 'body' => $body]);
+        $message = ChatMessage::create(['user_id' => $user->id, 'from_admin' => true, 'admin_id' => $request->user()->id]
+            + ChatFiles::fromRequest($request, $user->id, 2000));
 
         return response()->json(['message' => $message->load('admin')->toChat(true)], 201);
+    }
+
+    public function file(Request $request, ChatMessage $message): BinaryFileResponse
+    {
+        return ChatFiles::response($request, $message);
+    }
+
+    /** Admin clears old chats by hand: older than a week, a month, three months, or everything. */
+    public function clear(Request $request): RedirectResponse
+    {
+        $older = $request->validate(['older' => ['required', 'in:7,30,90,all']])['older'];
+        $removed = $older === 'all' ? ChatFiles::prune(0, true) : ChatFiles::prune((int) $older);
+
+        return back()->with('status', $removed === 0 ? 'Nothing to clear.' : "Deleted {$removed} ".str('message')->plural($removed).' with their pictures and voice notes.');
     }
 
     private function load(User $user, int $after): array

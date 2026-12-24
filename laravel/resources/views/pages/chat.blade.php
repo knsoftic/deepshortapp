@@ -15,14 +15,10 @@
         </div>
 
         <div class="chat-feed" data-feed-list aria-live="polite">
-            <p class="chat-hint" data-empty @if (count($messages)) hidden @endif>Write your question below. Your name and WhatsApp number are shared with our team automatically.</p>
+            <p class="chat-hint" data-empty @if (count($messages)) hidden @endif>Write your question, send a picture or record a voice note. Your name and WhatsApp number are shared with our team automatically.</p>
         </div>
 
-        <form class="chat-compose" data-compose>
-            <textarea name="body" rows="1" maxlength="1000" placeholder="Type a message" aria-label="Message" required></textarea>
-            <button class="btn btn-primary chat-send" type="submit" aria-label="Send"><x-icon name="send" :size="18" /></button>
-        </form>
-        <p class="field-error" data-chat-error hidden></p>
+        @include('partials.chat-compose', ['max' => 1000, 'placeholder' => 'Type a message'])
     </section>
 
     <script type="application/json" id="chat-initial">@json($messages)</script>

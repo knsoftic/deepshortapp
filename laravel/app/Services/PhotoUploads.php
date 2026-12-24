@@ -79,7 +79,7 @@ class PhotoUploads
     }
 
     /** Phone photos are often stored sideways with an EXIF rotation flag. */
-    private static function orient(\GdImage $image, string $data, int $type): \GdImage
+    public static function orient(\GdImage $image, string $data, int $type): \GdImage
     {
         if ($type !== IMAGETYPE_JPEG || ! function_exists('exif_read_data')) {
             return $image;
