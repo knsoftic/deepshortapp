@@ -2,6 +2,11 @@
 
 @section('title', 'Template from an image')
 
+@push('scripts')
+    <script src="{{ asset('vendor/tesseract/tesseract.min.js') }}" defer></script>
+    <script src="@asset('assets/js/ocr.js')" defer></script>
+@endpush
+
 @section('content')
     <div class="page-head">
         <div>
@@ -59,6 +64,17 @@
                         @endif
                     </span>
                 </label>
+
+                <label class="switch import-option">
+                    <input type="checkbox" name="read_offline" value="1" data-ocr-toggle data-ocr-base="{{ rtrim(asset('vendor/tesseract'), '/') }}" @checked(! $canRead && old('read_offline', true))>
+                    <span class="switch-track"></span>
+                    <span>
+                        <strong>Read the words offline (free)</strong>
+                        <small>Reads English words right in this browser, no AI or key needed. The first time it loads about 7 MB. Less exact than AI, so check the words afterwards.</small>
+                    </span>
+                </label>
+                <input type="hidden" name="offline_words" data-ocr-result>
+                <p class="setting-help" data-ocr-status hidden></p>
 
                 <label class="switch import-option">
                     <input type="checkbox" name="rights" value="1" required @checked(old('rights'))>

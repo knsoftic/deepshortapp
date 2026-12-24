@@ -48,9 +48,10 @@ class ImageToTemplate
 
     /**
      * @param  string  $file  uploaded image (PNG, JPG, WEBP)
-     * @return array{template: Template, texts: int, read: bool}
+     * @param  array{w: int, h: int, items: list<array{text: string, x: float, y: float, w: float, h: float}>}|null  $offline  words read in the browser
+     * @return array{template: Template, texts: int, read: ?string}  read: 'ai', 'offline' or null
      */
-    public function import(string $file, string $name, ?int $categoryId, bool $readWords): array
+    public function import(string $file, string $name, ?int $categoryId, bool $readWords, ?array $offline = null): array
     {
         @ini_set('memory_limit', '768M');
         @set_time_limit(240);
@@ -65,8 +66,22 @@ class ImageToTemplate
         try {
             $boxes = $this->detect();
             $read = $readWords && $this->canReadWords();
+            $source = $read ? 'ai' : null;
 
-            if ($read) {
+            if (! $read && $offline !== null && $offline['items'] !== []) {
+                // Words read in the browser (Tesseract): scale their boxes to this image
+                $sx = $this->W / $offline['w'];
+                $sy = $this->H / $offline['h'];
+                $words = array_map(fn ($i) => [
+                    'text' => $i['text'],
+                    'x' => (int) round($i['x'] * $sx), 'y' => (int) round($i['y'] * $sy),
+                    'w' => max(1, (int) round($i['w'] * $sx)), 'h' => max(1, (int) round($i['h'] * $sy)),
+                    'align' => '', 'family' => '', 'bold' => null,
+                ], $offline['items']);
+                $items = $this->snapWords($words, $boxes);
+                $read = true;
+                $source = 'offline';
+            } elseif ($read) {
                 $result = $this->reader->read($png, $this->W, $this->H);
                 if ($result['blocked']) {
                     throw ValidationException::withMessages(['image' => $result['reason'] ?: 'This image cannot be imported.']);
@@ -140,7 +155,7 @@ class ImageToTemplate
                 'status' => 'draft',
             ]);
 
-            return ['template' => $template, 'texts' => $count, 'read' => $read];
+            return ['template' => $template, 'texts' => $count, 'read' => $source];
         } finally {
             @unlink($png);
         }

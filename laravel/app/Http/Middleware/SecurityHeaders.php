@@ -27,7 +27,11 @@ class SecurityHeaders
         $debugError = config('app.debug') && $response->getStatusCode() >= 500;
 
         if (! $debugError) {
-            $headers->set('Content-Security-Policy', self::CSP);
+            // The image importer runs the offline word reader (WebAssembly) in a worker
+            $csp = $request->routeIs('admin.templates.from-image')
+                ? str_replace("script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';", self::CSP)
+                : self::CSP;
+            $headers->set('Content-Security-Policy', $csp);
         }
 
         $headers->set('X-Frame-Options', 'DENY');
