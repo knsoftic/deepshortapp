@@ -10,13 +10,13 @@ class FormGuard
 {
     public static function stamp(Request $request): void
     {
-        $request->session()->put('form_ts', time());
+        $request->session()->put('form_ts', microtime(true));
     }
 
     public static function check(Request $request): void
     {
         $started = $request->session()->get('form_ts');
-        $tooFast = ! is_int($started) || time() - $started < config('deepshot.login.min_form_seconds');
+        $tooFast = ! is_float($started) || microtime(true) - $started < config('deepshot.login.min_form_seconds');
 
         if (filled($request->input('ds_hp')) || $tooFast) {
             throw ValidationException::withMessages(['email' => 'Please wait a moment and try again.']);

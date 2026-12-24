@@ -23,7 +23,7 @@
     @case('cake')<path d="M4 21V12a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9"/><path d="M4 15c2 1.5 4 1.5 5.3 0 1.4 1.5 4 1.5 5.4 0 1.3 1.5 3.3 1.5 5.3 0"/><path d="M3 21h18"/><path d="M12 10V7"/><path d="M12 4.5c.8-.8.8-1.5 0-2.5-.8 1-.8 1.7 0 2.5Z"/>@break
     @case('moon')<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>@break
     @case('heart')<path d="M20.8 6.6a5 5 0 0 0-8.1-1.4L12 6l-.7-.8a5 5 0 0 0-7.1 7.1L12 20l7.8-7.7a5 5 0 0 0 1-5.7Z"/>@break
-    @case('quote')<path d="M7 7h4v6a4 4 0 0 1-4 4"/><path d="M3 7h4"/><path d="M17 7h4v6a4 4 0 0 1-4 4"/><path d="M13 7h4"/>@break
+    @case('quote')<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M8 12a2 2 0 0 0 2-2V8H8"/><path d="M14 12a2 2 0 0 0 2-2V8h-2"/>@break
     @case('briefcase')<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>@break
     @case('sparkle')<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="m12 8 1.3 2.7L16 12l-2.7 1.3L12 16l-1.3-2.7L8 12l2.7-1.3L12 8Z"/>@break
     @case('arrow-left')<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>@break

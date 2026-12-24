@@ -12,11 +12,11 @@
     <dl class="device-list">
         <div>
             <dt>Locked to</dt>
-            <dd>{{ $boundLabel ?? 'Another device' }}@if ($boundAt) <small>since {{ $boundAt->format('d M Y') }}</small>@endif</dd>
+            <dd>{{ $boundLabel ?? 'Another device' }} <span class="device-id">{{ $boundId }}</span>@if ($boundAt) <small>since {{ $boundAt->format('d M Y') }}</small>@endif</dd>
         </div>
         <div>
             <dt>This device</dt>
-            <dd>{{ $currentLabel }}</dd>
+            <dd>{{ $currentLabel }} <span class="device-id">{{ $currentId }}</span></dd>
         </div>
     </dl>
 

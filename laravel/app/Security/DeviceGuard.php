@@ -5,7 +5,6 @@ namespace App\Security;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -91,6 +90,19 @@ class DeviceGuard
         return "{$browser} on {$os}";
     }
 
+    /** Short code like "#A1B2" so two "Chrome on Windows" devices can be told apart. */
+    public static function shortId(?string $hash): string
+    {
+        return $hash ? '#'.strtoupper(substr($hash, 0, 4)) : '';
+    }
+
+    public static function currentShortId(Request $request): string
+    {
+        $token = self::token($request);
+
+        return $token ? self::shortId(self::hash($token)) : '';
+    }
+
     /** Does this request come from the device the account is bound to? */
     public static function matches(User $user, Request $request): bool
     {
@@ -123,7 +135,11 @@ class DeviceGuard
         ])->save();
     }
 
-    /** Rotate the session key: this session becomes the only valid one. */
+    /**
+     * Rotate the session key: this session becomes the only valid one.
+     * Older sessions are kept until their next request so EnsureDeviceSession
+     * can tell that user why they were signed out, then they are destroyed.
+     */
     public static function startSession(User $user, Request $request): void
     {
         $key = Str::random(64);
@@ -134,13 +150,6 @@ class DeviceGuard
             'last_login_at' => now(),
             'last_login_ip' => $request->ip(),
         ])->save();
-
-        if (config('session.driver') === 'database') {
-            DB::table(config('session.table', 'sessions'))
-                ->where('user_id', $user->getKey())
-                ->where('id', '!=', $request->session()->getId())
-                ->delete();
-        }
     }
 
     public static function sessionIsCurrent(User $user, Request $request): bool

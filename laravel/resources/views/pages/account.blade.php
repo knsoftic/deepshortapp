@@ -15,7 +15,7 @@
     <div class="account-grid">
         <section class="card">
             <h3 class="card-title"><x-icon name="phone" :size="20" /> Locked device</h3>
-            <p class="big-line">{{ $user->device_label ?? 'Not linked yet' }} <span class="pill pill-success">This device</span></p>
+            <p class="big-line">{{ $user->device_label ?? 'Not linked yet' }} <span class="device-id">{{ $deviceId }}</span> <span class="pill pill-success">This device</span></p>
             @if ($user->device_bound_at)
                 <p class="muted">Linked on {{ $user->device_bound_at->format('d M Y, h:i A') }}</p>
             @endif

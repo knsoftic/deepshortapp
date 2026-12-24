@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\DeviceChangeRequest;
+use App\Security\DeviceGuard;
 use Illuminate\Console\Command;
 
 class DeviceRequests extends Command
@@ -26,8 +27,8 @@ class DeviceRequests extends Command
             $requests->map(fn ($r) => [
                 $r->id,
                 $r->user->email,
-                $r->user->device_label ?? '-',
-                $r->device_label,
+                trim(($r->user->device_label ?? '-').' '.DeviceGuard::shortId($r->user->device_hash)),
+                trim($r->device_label.' '.DeviceGuard::shortId($r->device_hash)),
                 $r->ip_address,
                 $r->created_at->diffForHumans(),
             ]),

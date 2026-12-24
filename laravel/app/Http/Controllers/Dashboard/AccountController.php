@@ -18,6 +18,7 @@ class AccountController extends Controller
 
         return view('pages.account', [
             'user' => $user,
+            'deviceId' => DeviceGuard::shortId($user->device_hash),
             'subscription' => $user->activeSubscription(),
             'activities' => $user->loginActivities()->latest('id')->limit(10)->get(),
         ]);

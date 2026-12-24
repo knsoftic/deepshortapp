@@ -33,8 +33,10 @@ class DeviceLockController extends Controller
 
         return view('auth.device-locked', [
             'boundLabel' => $user->device_label,
+            'boundId' => DeviceGuard::shortId($user->device_hash),
             'boundAt' => $user->device_bound_at,
             'currentLabel' => DeviceGuard::label($request),
+            'currentId' => DeviceGuard::currentShortId($request),
             'requested' => $requested,
         ]);
     }
