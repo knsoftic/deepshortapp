@@ -24,7 +24,7 @@
                 <span class="studio-busy" data-busy hidden><span class="spinner"></span></span>
             </div>
             @unless ($livePreview)
-                <p class="studio-sample-note"><x-icon name="image" :size="16" /> Sample picture. Your own image appears after you press Generate.</p>
+                <p class="studio-sample-note" data-sample-note><x-icon name="image" :size="16" /> Sample picture. Your own image appears after you press Generate.</p>
             @endunless
             @if ($family->count() > 1)
                 <nav class="variant-strip" aria-label="Styles">

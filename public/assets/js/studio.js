@@ -170,6 +170,11 @@
             }
             if (!response.ok) throw new Error(failText(response.status));
 
+            // The finished image takes the place of the sample/preview, and also shows below with Download
+            clearTimeout(timer);
+            sequence++;
+            preview.src = data.image;
+            $('[data-sample-note]')?.remove();
             const result = $('[data-result]');
             $('[data-result-img]', result).src = data.image;
             $('[data-result-download]', result).href = data.download;

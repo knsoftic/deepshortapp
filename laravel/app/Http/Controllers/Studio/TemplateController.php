@@ -113,7 +113,7 @@ class TemplateController extends Controller
     /** Whether this user gets the live preview (admins always do). */
     public static function livePreview(User $user): bool
     {
-        return $user->isAdmin() || (string) Settings::get('studio.live_preview') !== '0';
+        return $user->isAdmin() || (string) Settings::get('studio.live_preview') === '1';
     }
 
     /** Shown inside the watermark so a copied picture can be traced back to the account. */

@@ -28,6 +28,7 @@ class PreviewSecurityTest extends TestCase
         $this->withoutMiddleware([EnsureDeviceSession::class, ValidateCsrfToken::class]);
         config(['hashing.argon.memory' => 1024, 'hashing.argon.time' => 1]);
         Storage::fake('local');
+        Settings::save(['studio.live_preview' => '1']); // most tests check the preview itself; it is off by default
     }
 
     private function user(string $role = 'user'): User
@@ -90,10 +91,11 @@ class PreviewSecurityTest extends TestCase
         $this->assertLessThanOrEqual(520, getimagesizefromstring($a)[0]);
     }
 
-    public function test_the_admin_can_switch_live_preview_off(): void
+    public function test_live_preview_is_off_unless_the_admin_turns_it_on(): void
     {
         $template = $this->template();
-        Settings::save(['studio.live_preview' => '0']);
+        \Illuminate\Support\Facades\DB::table('settings')->where('key', 'studio.live_preview')->delete();
+        Settings::flush();
 
         $user = $this->user();
         $this->actingAs($user)->post("/t/{$template->slug}/preview", ['values' => ['name' => 'x']])->assertNotFound();
