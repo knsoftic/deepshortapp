@@ -19,6 +19,11 @@
                         <input class="input" type="file" name="package" accept=".zip,.json,application/zip,application/json" required>
                     </label>
                     <label class="stack">
+                        <span class="setting-label">New name <small class="muted">(optional)</small></span>
+                        <input class="input" name="name" value="{{ old('name') }}" maxlength="120" placeholder="Keep the name from the file">
+                        <span class="muted small">Import the same file as many times as you like: give each one its own name. A typed name is always added as a new template. Left empty, a name that is already used gets (2), (3)…</span>
+                    </label>
+                    <label class="stack">
                         <span class="setting-label">New templates arrive as</span>
                         <select class="select" name="status">
                             <option value="draft">Drafts — I check them first (safest)</option>
@@ -46,6 +51,7 @@
     @error('package')<div class="alert alert-error">{{ $message }}</div>@enderror
     @error('files')<div class="alert alert-error">{{ $message }}</div>@enderror
     @error('ids')<div class="alert alert-error">{{ $message }}</div>@enderror
+    @error('name')<div class="alert alert-error">{{ $message }}</div>@enderror
 
     <form class="toolbar" method="GET">
         <label class="search grow">
@@ -122,8 +128,9 @@
                                 </button>
                             </form>
                             <a class="btn btn-ghost btn-xs" href="{{ route('admin.templates.export', $template) }}" title="Export this template (.zip with variants, files, plan access and save history)"><x-icon name="download" :size="15" /></a>
-                            <form method="POST" action="{{ route('admin.templates.duplicate', $template) }}" class="inline-form">
+                            <form method="POST" action="{{ route('admin.templates.duplicate', $template) }}" class="inline-form" data-ask-name="Name for the copy (no two templates can share a name):" data-default-name="Copy of {{ $template->name }}">
                                 @csrf
+                                <input type="hidden" name="name" value="">
                                 <button class="btn btn-ghost btn-xs" type="submit" title="Duplicate"><x-icon name="copy" :size="15" /></button>
                             </form>
                             <form method="POST" action="{{ route('admin.templates.destroy', $template) }}" class="inline-form" data-confirm="Delete “{{ $template->name }}” and all its variants? This cannot be undone.">

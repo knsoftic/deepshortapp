@@ -144,6 +144,7 @@ class ImageToTemplate
                 'layers' => $layers,
             ]);
 
+            $name = Template::uniqueName($name);
             $template = Template::create([
                 'name' => $name,
                 'slug' => Template::uniqueSlug($name),

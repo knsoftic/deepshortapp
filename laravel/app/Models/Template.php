@@ -123,6 +123,27 @@ class Template extends Model
         return $this->fields ?? [];
     }
 
+    /** A main template already uses this name (capitals and outer spaces ignored). */
+    public static function nameTaken(string $name, ?int $except = null): bool
+    {
+        return static::main()->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($name))])
+            ->when($except, fn ($q) => $q->whereKeyNot($except))
+            ->exists();
+    }
+
+    /** $name, or "$name (2)", "$name (3)"…: the first one no main template uses yet. */
+    public static function uniqueName(string $name): string
+    {
+        $name = trim($name) ?: 'Template';
+        $base = mb_substr($name, 0, 112);
+        $candidate = mb_substr($name, 0, 120);
+        for ($i = 2; static::nameTaken($candidate); $i++) {
+            $candidate = "{$base} ({$i})";
+        }
+
+        return $candidate;
+    }
+
     public static function uniqueSlug(string $name): string
     {
         $base = Str::slug($name) ?: 'template';

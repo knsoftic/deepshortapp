@@ -77,7 +77,11 @@ class TemplateController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
+            'name' => ['required', 'string', 'max:120', function ($attribute, $value, $fail) {
+                if (Template::nameTaken((string) $value)) {
+                    $fail('A template with this name is already here. Choose a different name.');
+                }
+            }],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'width' => ['required', 'integer', 'min:16', 'max:'.TemplateRenderer::MAX_SIDE],
             'height' => ['required', 'integer', 'min:16', 'max:'.TemplateRenderer::MAX_SIDE],
@@ -164,6 +168,9 @@ class TemplateController extends Controller
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'design' => ['required', 'array'],
         ]);
+        if (! $template->parent_id && Template::nameTaken($data['name'], $template->id)) {
+            return response()->json(['message' => 'Not saved: another template is already called “'.trim($data['name']).'”. Choose a different name.'], 422);
+        }
 
         $design = DesignSanitizer::clean($data['design']);
 
@@ -236,17 +243,23 @@ class TemplateController extends Controller
             : redirect()->route('admin.templates.edit', $variant);
     }
 
-    /** Copy as a brand-new main template (variants are not copied). */
-    public function duplicate(Template $template): RedirectResponse
+    /** Copy as a brand-new main template (variants are not copied), under a name no other template uses. */
+    public function duplicate(Request $request, Template $template): RedirectResponse
     {
+        $request->validate(['name' => ['nullable', 'string', 'max:120']]);
+        $name = mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string) $request->input('name')))), 0, 120);
+        if ($name !== '' && Template::nameTaken($name)) {
+            return back()->withErrors(['name' => "A template named “{$name}” is already here. Duplicate again with a different name."]);
+        }
+
         $copy = $template->replicate(['slug', 'status', 'parent_id']);
-        $copy->name = mb_substr('Copy of '.$template->name, 0, 120);
+        $copy->name = $name !== '' ? $name : Template::uniqueName('Copy of '.$template->name);
         $copy->slug = Template::uniqueSlug($copy->name);
         $copy->status = 'draft';
         $copy->parent_id = null;
         $copy->save();
 
-        return redirect()->route('admin.templates.edit', $copy)->with('status', 'Template copied.');
+        return redirect()->route('admin.templates.edit', $copy)->with('status', "Template copied as “{$copy->name}”.");
     }
 
     public function publish(Request $request, Template $template): JsonResponse|RedirectResponse

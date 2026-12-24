@@ -224,10 +224,14 @@ class TemplatePackage
      * @param  string  $status  draft = everything arrives as a draft; keep = Live stays Live
      * @param  string  $existing  when a main template with the same link name exists: copy (add a new one),
      *                            replace (update it; its old design stays in Version history) or skip
+     * @param  string|null  $newName  typed on the Import form: the template is always added as a new one with this name
+     *                                (with several templates in the file: "New name · their name"). Names already used are refused.
+     *                                Without it, a name already used gets (2), (3)… so no two templates share a name.
      * @return array{templates: int, replaced: int, skipped: int, variants: int, assets: int, reused: int, history: int, brand: bool, first: ?Template}
      */
-    public static function import(string $file, string $status = 'draft', string $existing = 'copy', ?User $by = null): array
+    public static function import(string $file, string $status = 'draft', string $existing = 'copy', ?User $by = null, ?string $newName = null): array
     {
+        $newName = mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string) $newName))), 0, 120);
         $status = in_array($status, self::STATUS_MODES, true) ? $status : 'draft';
         $existing = in_array($existing, self::EXISTING_MODES, true) ? $existing : 'copy';
         $created = [];
@@ -255,18 +259,25 @@ class TemplatePackage
             }
 
             // 2. Categories (matched by link name), plans (matched, never created) and templates
-            $result = DB::transaction(function () use ($manifest, $map, $status, $existing, $by) {
+            $result = DB::transaction(function () use ($manifest, $map, $status, $existing, $by, $newName) {
                 $categories = self::importCategories((array) ($manifest['categories'] ?? []));
                 $plans = Plan::pluck('id', 'slug')->all();
                 $count = ['templates' => 0, 'replaced' => 0, 'skipped' => 0, 'variants' => 0, 'history' => 0, 'first' => null];
 
-                foreach (array_slice((array) ($manifest['templates'] ?? []), 0, 500) as $entry) {
-                    if (! is_array($entry)) {
-                        continue;
-                    }
+                $entries = array_values(array_filter(array_slice((array) ($manifest['templates'] ?? []), 0, 500), 'is_array'));
+                foreach ($entries as $entry) {
                     $categoryId = $categories[$entry['category'] ?? ''] ?? null;
                     $slug = self::validSlug($entry['slug'] ?? null);
-                    $current = $slug ? Template::main()->where('slug', $slug)->first() : null;
+                    // A typed name always means "add it as a new template"
+                    $current = $slug && $newName === '' ? Template::main()->where('slug', $slug)->first() : null;
+                    if ($newName !== '') {
+                        $name = count($entries) === 1 ? $newName : mb_substr($newName.' · '.self::texts($entry)['name'], 0, 120);
+                        if (Template::nameTaken($name)) {
+                            self::fail("A template named “{$name}” is already here. Type a different name.");
+                        }
+                    } else {
+                        $name = Template::uniqueName(self::texts($entry)['name']);
+                    }
 
                     if ($current && $existing === 'skip') {
                         $count['skipped']++;
@@ -278,7 +289,7 @@ class TemplatePackage
                         $root = self::replaceTemplate($current, $entry, $map, $status, $categoryId, $by);
                         $count['replaced']++;
                     } else {
-                        $root = self::createTemplate($entry, $map, null, $categoryId, $status, (int) ($entry['sort'] ?? 0));
+                        $root = self::createTemplate($entry, $map, null, $categoryId, $status, (int) ($entry['sort'] ?? 0), $name);
                         $count['history'] += self::importHistory($root, $entry, $map);
                         $count['templates']++;
                     }
@@ -457,11 +468,13 @@ class TemplatePackage
         return $mode === 'keep' && ($entry['status'] ?? '') === 'published' ? 'published' : 'draft';
     }
 
-    private static function createTemplate(array $entry, array $map, ?Template $parent, ?int $categoryId, string $status, int $sort): Template
+    private static function createTemplate(array $entry, array $map, ?Template $parent, ?int $categoryId, string $status, int $sort, ?string $name = null): Template
     {
         $design = self::design($entry, $map);
         $texts = self::texts($entry);
-        $slug = self::validSlug($entry['slug'] ?? null);
+        // A new name gets its own link name; otherwise the file's link name is kept when it is free
+        $slug = $name === null || $name === $texts['name'] ? self::validSlug($entry['slug'] ?? null) : null;
+        $texts['name'] = $name ?? $texts['name'];
 
         return Template::create([
             'parent_id' => $parent?->id,
@@ -488,7 +501,8 @@ class TemplatePackage
 
         $template->update([
             'category_id' => $categoryId ?? $template->category_id,
-            'name' => $texts['name'],
+            // never give it a name another main template already uses
+            'name' => ! $template->parent_id && Template::nameTaken($texts['name'], $template->id) ? $template->name : $texts['name'],
             'description' => $texts['description'],
             'width' => $design['width'],
             'height' => $design['height'],

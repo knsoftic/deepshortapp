@@ -65,7 +65,9 @@ class TemplateTransferController extends Controller
             'package' => ['required', 'file', 'max:'.(int) (TemplatePackage::maxUploadBytes() / 1024)],
             'status' => ['nullable', Rule::in(TemplatePackage::STATUS_MODES)],
             'existing' => ['nullable', Rule::in(TemplatePackage::EXISTING_MODES)],
+            'name' => ['nullable', 'string', 'max:120'],
         ], [
+            'name.max' => 'The new name can be up to 120 characters.',
             'package.required' => 'Choose a .zip or .json file to import.',
             'package.max' => 'This file is larger than the server allows ('.TemplatePackage::maxUploadLabel().').',
         ]);
@@ -76,6 +78,7 @@ class TemplateTransferController extends Controller
             (string) $request->input('status', 'draft'),
             (string) $request->input('existing', 'copy'),
             $request->user(),
+            $request->input('name'),
         );
 
         $parts = array_filter([
@@ -88,6 +91,7 @@ class TemplateTransferController extends Controller
             $r['brand'] ? 'brand colours and fonts' : null,
         ]);
         $message = 'Imported: '.($parts ? implode(', ', $parts) : 'nothing new').'.'
+            .($r['templates'] === 1 && $r['first'] ? ' Name: “'.$r['first']->name.'”.' : '')
             .($r['skipped'] ? " Skipped {$r['skipped']} that already exist." : '')
             .($request->input('status') === 'keep' ? '' : ' New templates are drafts — check them, then publish.');
 

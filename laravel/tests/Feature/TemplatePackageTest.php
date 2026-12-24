@@ -169,6 +169,74 @@ class TemplatePackageTest extends TestCase
         $this->assertSame(1, $root->variants()->count(), 'the variant was updated, not added again');
     }
 
+    public function test_the_same_file_can_be_imported_again_and_again_under_new_names(): void
+    {
+        $admin = $this->admin();
+        [$root] = $this->family();
+        $file = $this->exportZip($admin, $root);
+
+        $this->import($admin, $file, ['name' => 'Eid Card Blue'])->assertSessionHasNoErrors()
+            ->assertSessionHas('status', fn ($m) => str_contains($m, 'Name: “Eid Card Blue”'));
+        $this->import($admin, $file, ['name' => 'Eid Card Red', 'existing' => 'replace'])->assertSessionHasNoErrors();
+
+        // No name typed: a free name is picked, never a second "Eid Card"
+        $this->import($admin, $file)->assertSessionHasNoErrors();
+        $this->import($admin, $file)->assertSessionHasNoErrors();
+
+        $names = Template::main()->pluck('name')->sort()->values()->all();
+        $this->assertSame(['Eid Card', 'Eid Card (2)', 'Eid Card (3)', 'Eid Card Blue', 'Eid Card Red'], $names);
+        $this->assertCount(5, array_unique(Template::main()->pluck('slug')->all()));
+        $this->assertSame('eid-card-blue', Template::main()->where('name', 'Eid Card Blue')->value('slug'));
+        $this->assertSame(5, Template::whereNotNull('parent_id')->count(), 'each import brought its variant');
+        $this->assertSame(1, Asset::count(), 'the picture is stored once');
+        $this->assertSame('#ffffff', $root->fresh()->background, 'a typed name never replaces the one here');
+    }
+
+    public function test_a_name_already_used_is_refused_and_nothing_is_imported(): void
+    {
+        $admin = $this->admin();
+        [$root] = $this->family();
+        $file = $this->exportZip($admin, $root);
+
+        $this->import($admin, $file, ['name' => '  eid CARD '])->assertSessionHasErrors(['package' => 'A template named “eid CARD” is already here. Type a different name.']);
+        $this->assertSame(1, Template::main()->count());
+        $this->assertSame(2, Template::count());
+    }
+
+    public function test_duplicate_asks_for_a_name_and_never_repeats_one(): void
+    {
+        $admin = $this->admin();
+        [$root] = $this->family();
+        $this->actingAs($admin);
+
+        $this->post(route('admin.templates.duplicate', $root), ['name' => ''])->assertRedirect()
+            ->assertSessionHas('status', 'Template copied as “Copy of Eid Card”.');
+        $this->post(route('admin.templates.duplicate', $root))->assertRedirect();
+        $this->post(route('admin.templates.duplicate', $root), ['name' => 'Eid Special'])->assertRedirect();
+        $this->post(route('admin.templates.duplicate', $root), ['name' => 'eid special'])->assertSessionHasErrors('name');
+
+        $this->assertSame(['Copy of Eid Card', 'Copy of Eid Card (2)', 'Eid Card', 'Eid Special'], Template::main()->pluck('name')->sort()->values()->all());
+        $this->get(route('admin.templates.index'))->assertOk()->assertSee('data-ask-name', false)->assertSee('name="name"', false);
+    }
+
+    public function test_new_templates_and_renames_cannot_take_a_used_name(): void
+    {
+        $admin = $this->admin();
+        [$root] = $this->family();
+        $other = Template::create(['name' => 'Birthday', 'slug' => 'birthday', 'width' => 300, 'height' => 300, 'status' => 'draft', 'layers' => []]);
+        $this->actingAs($admin);
+
+        $this->post(route('admin.templates.store'), ['name' => 'Eid card', 'width' => 300, 'height' => 300])->assertSessionHasErrors('name');
+        $this->assertSame(2, Template::main()->count());
+
+        $design = ['width' => 300, 'height' => 300, 'background' => '#ffffff', 'fields' => [], 'layers' => []];
+        $this->putJson(route('admin.templates.update', $other), ['name' => 'Eid Card', 'design' => $design])->assertStatus(422)
+            ->assertJsonPath('message', 'Not saved: another template is already called “Eid Card”. Choose a different name.');
+        $this->putJson(route('admin.templates.update', $other), ['name' => 'Birthday', 'design' => $design])->assertOk();
+        $this->putJson(route('admin.templates.update', $other), ['name' => 'Birthday Party', 'design' => $design])->assertOk();
+        $this->assertSame('Birthday Party', $other->fresh()->name);
+    }
+
     private function badZip(array $files, array $manifest): string
     {
         $file = tempnam(sys_get_temp_dir(), 'bad');

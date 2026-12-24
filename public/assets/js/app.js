@@ -183,6 +183,14 @@
         if (form && !window.confirm(form.dataset.confirm)) event.preventDefault();
     }, true);
 
+    // Duplicate: ask for the copy's name (left as suggested, the server picks a free one)
+    $$('form[data-ask-name]').forEach((form) => form.addEventListener('submit', (event) => {
+        const suggested = form.dataset.defaultName || '';
+        const name = window.prompt(form.dataset.askName, suggested);
+        if (name === null) { event.preventDefault(); return; }
+        form.querySelector('input[name="name"]').value = name.trim() === suggested ? '' : name.trim();
+    }));
+
     $$('[data-autosubmit]').forEach((input) => {
         input.addEventListener('change', () => input.form.requestSubmit());
     });
