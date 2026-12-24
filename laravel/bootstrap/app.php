@@ -20,6 +20,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
             SecurityHeaders::class,
         ]);
 
+        // The payment gateway posts here from its own servers; it is checked by IP and signature instead.
+        $middleware->validateCsrfTokens(except: ['payments/haoxpay/notify']);
+
         $middleware->alias([
             'device.session' => EnsureDeviceSession::class,
             'admin' => EnsureAdmin::class,

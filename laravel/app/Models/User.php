@@ -73,6 +73,11 @@ class User extends Authenticatable
         return $this->hasMany(Design::class);
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
     public function activeSubscription(): ?Subscription
     {
         return $this->subscriptions()

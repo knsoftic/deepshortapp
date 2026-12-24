@@ -44,17 +44,6 @@ return [
         'min_form_seconds' => 1,     // bots submit faster than humans
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Subscription plans
-    |--------------------------------------------------------------------------
-    */
-
-    'plans' => [
-        'weekly' => ['label' => 'Weekly', 'days' => 7],
-        'monthly' => ['label' => 'Monthly', 'days' => 30],
-    ],
-
-    // Categories, site texts and themes are managed in the admin panel (database).
+    // Plans, categories, site texts, themes and payment options are managed in the admin panel (database).
 
 ];

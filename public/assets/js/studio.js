@@ -140,6 +140,7 @@
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (!button) return; // locked template: preview only
         showError('');
         $$('[data-field]', form).forEach((field) => setFieldError(field, ''));
 

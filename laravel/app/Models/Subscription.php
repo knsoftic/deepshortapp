@@ -22,9 +22,14 @@ class Subscription extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function planModel(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class, "plan_id");
+    }
+
     public function planLabel(): string
     {
-        return config("deepshot.plans.{$this->plan}.label", ucfirst($this->plan));
+        return $this->planModel?->name ?? ucfirst($this->plan);
     }
 
     public function daysLeft(): int

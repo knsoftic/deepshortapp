@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 
 class SubscriptionGrant extends Command
 {
-    protected $signature = 'deepshot:subscribe {whatsapp : WhatsApp number} {plan : weekly or monthly} {--note= : Payment reference}';
+    protected $signature = 'deepshot:subscribe {whatsapp : WhatsApp number} {plan : Plan name or slug, e.g. monthly} {--note= : Payment reference}';
 
     protected $description = 'Activate or extend a subscription for a user';
 
@@ -23,8 +23,9 @@ class SubscriptionGrant extends Command
             return self::FAILURE;
         }
 
-        if (config("deepshot.plans.{$plan}") === null) {
-            $this->error('Plan must be one of: '.implode(', ', array_keys(config('deepshot.plans'))));
+        $plan = \App\Models\Plan::where('is_free', false)->where(fn ($q) => $q->where('slug', $plan)->orWhere('name', $plan))->first();
+        if ($plan === null) {
+            $this->error('Plan must be one of: '.\App\Models\Plan::where('is_free', false)->pluck('slug')->implode(', '));
 
             return self::FAILURE;
         }

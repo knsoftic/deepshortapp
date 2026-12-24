@@ -40,7 +40,9 @@ class AppServiceProvider extends ServiceProvider
 
             if ($user?->isAdmin() && request()->routeIs('admin.*')) {
                 static $pending = null;
+                static $payments = null;
                 $view->with('pendingDeviceCount', $pending ??= DeviceChangeRequest::where('status', 'pending')->count());
+                $view->with('pendingPaymentCount', $payments ??= \App\Models\Payment::where('status', 'review')->count());
             }
         });
     }

@@ -200,4 +200,45 @@
         button.disabled = true;
         button.textContent = button.dataset.busyLabel;
     }));
+    /* Payments: copy account numbers, preview the receipt, open the gateway page */
+    $$("[data-copy]").forEach((button) => button.addEventListener("click", async (event) => {
+        event.preventDefault();
+        const label = button.lastChild;
+        try {
+            await navigator.clipboard.writeText(button.dataset.copy);
+            const before = label.textContent;
+            label.textContent = " Copied";
+            setTimeout(() => { label.textContent = before; }, 1500);
+        } catch (err) { /* clipboard blocked: the number is still on screen */ }
+    }));
+    $$("[data-proof-input]").forEach((input) => {
+        const thumb = document.querySelector("[data-proof-thumb]");
+        const label = document.querySelector("[data-proof-label]");
+        input.addEventListener("change", () => {
+            const file = input.files[0];
+            if (!file) return;
+            const img = document.createElement("img");
+            img.alt = "";
+            img.src = URL.createObjectURL(file);
+            thumb.replaceChildren(img);
+            label.textContent = file.name.slice(0, 40);
+        });
+    });
+    const go = document.querySelector("[data-auto-go]");
+    if (go) setTimeout(() => window.location.assign(go.href), 700);
+    /* Admin plan editor: find, select all, clear, count */
+    const pickList = document.querySelector("[data-pick-list]");
+    if (pickList) {
+        const boxes = () => Array.from(pickList.querySelectorAll("input[type=checkbox]"));
+        const count = document.querySelector("[data-count]");
+        const update = () => { if (count) count.textContent = boxes().filter((b) => b.checked).length; };
+        pickList.addEventListener("change", update);
+        document.querySelector("[data-filter-input]")?.addEventListener("input", (event) => {
+            const q = event.target.value.trim().toLowerCase();
+            pickList.querySelectorAll("[data-name]").forEach((el) => { el.hidden = q !== "" && !el.dataset.name.includes(q); });
+        });
+        const setAll = (on) => { boxes().forEach((b) => { if (!b.closest("[data-name]").hidden) b.checked = on; }); update(); };
+        document.querySelector("[data-check-all]")?.addEventListener("click", () => setAll(true));
+        document.querySelector("[data-check-none]")?.addEventListener("click", () => setAll(false));
+    }
 })();

@@ -60,11 +60,7 @@ class Settings
         ],
         'Plans & payment' => [
             'plans.intro' => ['Plans intro', 'textarea', 'Choose a plan to unlock HD downloads without a watermark.', ''],
-            'plans.weekly_price' => ['Weekly price', 'text', 'Rs 299', ''],
-            'plans.monthly_price' => ['Monthly price', 'text', 'Rs 899', ''],
-            'plans.features' => ['Plan features', 'textarea', "Unlimited HD downloads\nNo watermark\nAll premium templates\nDesigns saved in your account", 'One feature per line.'],
-            'plans.button' => ['Plan button label', 'text', 'Contact to subscribe', ''],
-            'plans.payment_note' => ['How to pay', 'textarea', 'Send your payment and your account WhatsApp number to our support. Your plan is activated as soon as the payment is confirmed.', ''],
+            'plans.payment_note' => ['How to pay (no payment method on)', 'textarea', 'Send your payment and your account WhatsApp number to our support. Your plan is activated as soon as the payment is confirmed.', ''],
             'support.contact' => ['Support contact', 'text', '', 'WhatsApp number or email, shown on the Plans page.'],
         ],
     ];

@@ -4,6 +4,9 @@ use App\Http\Controllers\Admin\AssetController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeviceRequestController;
+use App\Http\Controllers\Admin\PaymentController as AdminPaymentController;
+use App\Http\Controllers\Admin\PaymentSettingsController;
+use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\TemplateController as AdminTemplateController;
 use App\Http\Controllers\Admin\TemplateImageController;
@@ -14,6 +17,8 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Dashboard\AccountController;
 use App\Http\Controllers\Dashboard\PageController;
+use App\Http\Controllers\Payments\CheckoutController;
+use App\Http\Controllers\Payments\GatewayCallbackController;
 use App\Http\Controllers\Studio\DesignController;
 use App\Http\Controllers\Studio\TemplateController;
 use Illuminate\Support\Facades\Route;
@@ -44,6 +49,17 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', 'device.session'])->group(function () {
     Route::get('/', [PageController::class, 'home'])->name('home');
     Route::get('/plans', [PageController::class, 'plans'])->name('plans');
+
+    // Buying a plan: gateway or manual transfer with a receipt
+    Route::controller(CheckoutController::class)->group(function () {
+        Route::get('/plans/{plan:slug}/pay', 'show')->name('checkout');
+        Route::post('/plans/{plan:slug}/pay/gateway', 'gateway')->middleware('throttle:6,1')->name('checkout.gateway');
+        Route::post('/plans/{plan:slug}/pay/manual', 'manual')->middleware('throttle:6,1')->name('checkout.manual');
+        Route::get('/payments/{payment}', 'payment')->name('payments.show');
+        Route::post('/payments/{payment}/check', 'check')->middleware('throttle:6,1')->name('payments.check');
+        Route::post('/payments/{payment}/transaction', 'transaction')->middleware('throttle:5,1')->name('payments.transaction');
+        Route::get('/payments/{payment}/proof.jpg', 'proof')->name('payments.proof');
+    });
 
     // Templates: browse, fill in, preview, generate
     Route::get('/templates', [TemplateController::class, 'index'])->name('templates');
@@ -110,6 +126,27 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::get('/kit/{name}.png', 'kit')->where('name', '[a-z0-9-]+')->name('kit');
     });
 
+    Route::controller(PlanController::class)->group(function () {
+        Route::get('/plans', 'index')->name('plans.index');
+        Route::get('/plans/new', 'create')->name('plans.create');
+        Route::post('/plans', 'store')->name('plans.store');
+        Route::get('/plans/{plan}', 'edit')->name('plans.edit');
+        Route::put('/plans/{plan}', 'update')->name('plans.update');
+        Route::delete('/plans/{plan}', 'destroy')->name('plans.destroy');
+    });
+
+    Route::controller(AdminPaymentController::class)->group(function () {
+        Route::get('/payments', 'index')->name('payments.index');
+        Route::get('/payments/{payment}', 'show')->name('payments.show');
+        Route::post('/payments/{payment}/approve', 'approve')->name('payments.approve');
+        Route::post('/payments/{payment}/reject', 'reject')->name('payments.reject');
+        Route::post('/payments/{payment}/check', 'check')->middleware('throttle:10,1')->name('payments.check');
+    });
+
+    Route::get('/payment-settings', [PaymentSettingsController::class, 'edit'])->name('payment-settings.edit');
+    Route::put('/payment-settings', [PaymentSettingsController::class, 'update'])->name('payment-settings.update');
+    Route::post('/payment-settings/test', [PaymentSettingsController::class, 'test'])->middleware('throttle:6,1')->name('payment-settings.test');
+
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
 
@@ -141,3 +178,11 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::get('/templates/{template}/thumb.png', 'thumb')->name('templates.thumb');
     });
 });
+
+/*
+|--------------------------------------------------------------------------
+| Payment gateway callback (server to server; checked by IP and signature)
+|--------------------------------------------------------------------------
+*/
+
+Route::post('/payments/haoxpay/notify', GatewayCallbackController::class)->middleware('throttle:120,1')->name('payments.notify');

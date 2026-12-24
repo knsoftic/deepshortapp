@@ -13,6 +13,8 @@
         ['route' => 'admin.assets.index', 'match' => 'admin.assets.*', 'label' => 'Assets', 'icon' => 'image'],
         ['route' => 'admin.categories.index', 'match' => 'admin.categories.*', 'label' => 'Categories', 'icon' => 'sparkle'],
         ['route' => 'admin.users.index', 'match' => 'admin.users.*', 'label' => 'Users', 'icon' => 'user'],
+        ['route' => 'admin.plans.index', 'match' => 'admin.plans.*', 'label' => 'Plans', 'icon' => 'crown'],
+        ['route' => 'admin.payments.index', 'match' => 'admin.payments.*|admin.payment-settings.*', 'label' => 'Payments', 'icon' => 'wallet', 'badge' => $pendingPaymentCount ?? 0],
         ['route' => 'admin.devices.index', 'match' => 'admin.devices.*', 'label' => 'Device requests', 'icon' => 'phone', 'badge' => $pendingDeviceCount ?? 0],
         ['route' => 'admin.settings.index', 'match' => 'admin.settings.*', 'label' => 'Site settings', 'icon' => 'settings'],
     ] : [
@@ -28,7 +30,7 @@
         ['route' => 'admin.templates.index', 'match' => 'admin.templates.*', 'label' => 'Templates', 'icon' => 'grid'],
         'create',
         ['route' => 'admin.users.index', 'match' => 'admin.users.*', 'label' => 'Users', 'icon' => 'user'],
-        ['route' => 'admin.assets.index', 'match' => 'admin.assets.*', 'label' => 'Assets', 'icon' => 'image'],
+        ['route' => 'admin.payments.index', 'match' => 'admin.payments.*|admin.payment-settings.*', 'label' => 'Payments', 'icon' => 'wallet'],
     ] : [
         ['route' => 'home', 'match' => 'home', 'label' => 'Home', 'icon' => 'home'],
         ['route' => 'templates', 'match' => 'templates|studio.*', 'label' => 'Templates', 'icon' => 'grid'],
@@ -108,6 +110,9 @@
                         @if ($inAdmin)
                             <a role="menuitem" href="{{ route('home') }}"><x-icon name="arrow-left" :size="18" /> Back to app</a>
                             <a role="menuitem" href="{{ route('admin.categories.index') }}"><x-icon name="sparkle" :size="18" /> Categories</a>
+                            <a role="menuitem" href="{{ route('admin.payments.index') }}"><x-icon name="wallet" :size="18" /> Payments</a>
+                            <a role="menuitem" href="{{ route('admin.plans.index') }}"><x-icon name="crown" :size="18" /> Plans</a>
+                            <a role="menuitem" href="{{ route('admin.assets.index') }}"><x-icon name="image" :size="18" /> Assets</a>
                             <a role="menuitem" href="{{ route('admin.devices.index') }}"><x-icon name="phone" :size="18" /> Device requests</a>
                             <a role="menuitem" href="{{ route('admin.settings.index') }}"><x-icon name="settings" :size="18" /> Site settings</a>
                         @else

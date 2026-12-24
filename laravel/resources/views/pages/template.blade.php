@@ -106,17 +106,34 @@
                     </div>
                 </fieldset>
 
-                @unless ($entitled)
+                @if (! $canUse)
+                    <div class="unlock-card">
+                        <span class="start-icon"><x-icon name="crown" :size="20" /></span>
+                        <div class="grow stack-sm">
+                            <strong>Premium template</strong>
+                            <small>Try it in the preview. To download it, get a plan that includes it.</small>
+                            <div class="row wrap">
+                                @forelse ($unlockPlans as $unlock)
+                                    <a class="btn btn-primary btn-sm" href="{{ route('checkout', $unlock) }}">{{ $unlock->name }} · {{ $unlock->priceLabel() }}</a>
+                                @empty
+                                    <a class="btn btn-outline btn-sm" href="{{ route('plans') }}">See plans</a>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+                @elseif (! $entitled)
                     <a class="plan-strip" href="{{ route('plans') }}">
                         <x-icon name="crown" :size="20" />
                         <span>{{ $site['studio.free_note'] }} 2x / 3x sizes are included in every plan.</span>
                     </a>
-                @endunless
+                @endif
 
                 <p class="field-error" data-form-error hidden></p>
-                <button type="submit" class="btn btn-primary btn-block" data-generate>
-                    <x-icon name="sparkle" :size="18" /> <span>{{ $site['studio.generate'] }}</span>
-                </button>
+                @if ($canUse)
+                    <button type="submit" class="btn btn-primary btn-block" data-generate>
+                        <x-icon name="sparkle" :size="18" /> <span>{{ $site['studio.generate'] }}</span>
+                    </button>
+                @endif
             </form>
 
             <div class="studio-result" data-result hidden>

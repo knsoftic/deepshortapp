@@ -42,18 +42,19 @@ class UserController extends Controller
             'activities' => $user->loginActivities()->latest('created_at')->limit(12)->get(),
             'designCount' => $user->designs()->count(),
             'deviceId' => $user->device_hash ? DeviceGuard::shortId($user->device_hash) : null,
-            'plans' => config('deepshot.plans'),
+            'plans' => \App\Models\Plan::where('is_free', false)->ordered()->get(),
+            'payments' => $user->payments()->latest()->limit(10)->get(),
         ]);
     }
 
     public function grant(Request $request, User $user): RedirectResponse
     {
         $data = $request->validate([
-            'plan' => ['required', Rule::in(array_keys(config('deepshot.plans')))],
+            'plan' => ['required', Rule::exists('plans', 'id')->where('is_free', false)],
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $subscription = Subscriptions::grant($user, $data['plan'], $data['note'] ?? null);
+        $subscription = Subscriptions::grant($user, \App\Models\Plan::findOrFail($data['plan']), $data['note'] ?? null);
 
         return back()->with('status', "{$subscription->planLabel()} plan active until {$subscription->ends_at->format('d M Y')}.");
     }

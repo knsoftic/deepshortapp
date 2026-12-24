@@ -62,6 +62,21 @@ class Template extends Model
         }
     }
 
+    /** A new main template goes into every paid plan; the admin can take it out in Plans. */
+    protected static function booted(): void
+    {
+        static::created(function (Template $template) {
+            if ($template->parent_id === null) {
+                $template->plans()->syncWithoutDetaching(Plan::where('is_free', false)->pluck('id')->all());
+            }
+        });
+    }
+
+    public function plans(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Plan::class);
+    }
+
     public function parent(): BelongsTo
     {
         return $this->belongsTo(Template::class, 'parent_id');

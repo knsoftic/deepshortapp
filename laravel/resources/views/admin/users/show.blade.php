@@ -30,16 +30,16 @@
                             <span><strong>{{ $subscription->planLabel() }}</strong> until {{ $subscription->ends_at->format('d M Y, h:i A') }} · {{ $subscription->daysLeft() }} days left</span>
                         </div>
                     @else
-                        <div class="plan-strip"><x-icon name="alert" :size="20" /> <span>No active plan — downloads are watermarked.</span></div>
+                        <div class="plan-strip"><x-icon name="alert" :size="20" /> <span>Free plan only.</span></div>
                     @endif
 
                     <form class="stack" method="POST" action="{{ route('admin.users.grant', $user) }}">
                         @csrf
                         <input class="input" name="note" maxlength="255" placeholder="Payment reference (optional)" aria-label="Payment reference">
                         <div class="row">
-                            @foreach ($plans as $key => $plan)
-                                <button class="btn btn-primary btn-sm" type="submit" name="plan" value="{{ $key }}">
-                                    <x-icon name="plus" :size="16" /> {{ $subscription ? 'Extend' : 'Give' }} {{ $plan['label'] }} ({{ $plan['days'] }} days)
+                            @foreach ($plans as $plan)
+                                <button class="btn btn-primary btn-sm" type="submit" name="plan" value="{{ $plan->id }}">
+                                    <x-icon name="plus" :size="16" /> Give {{ $plan->name }} ({{ $plan->lengthLabel() }})
                                 </button>
                             @endforeach
                         </div>
@@ -66,6 +66,20 @@
                     @endif
                 </div>
             </section>
+
+            @if ($payments->isNotEmpty())
+                <section class="panel">
+                    <div class="panel-head"><h3><x-icon name="wallet" :size="18" /> Payments</h3></div>
+                    <ul class="list">
+                        @foreach ($payments as $item)
+                            <li>
+                                <a class="grow" href="{{ route('admin.payments.show', $item) }}"><strong>Rs {{ number_format($item->amount) }} · {{ $item->plan_name }}</strong><small>{{ $item->created_at->format('d M Y') }} · {{ $item->channelLabel() }}</small></a>
+                                <span class="pill {{ $item->statusPill() }}">{{ $item->statusLabel() }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
         </div>
 
         <div class="stack">

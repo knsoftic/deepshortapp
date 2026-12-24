@@ -10,6 +10,7 @@ use App\Rendering\TemplateFields;
 use App\Rendering\TemplateImages;
 use App\Rendering\TemplateRenderer;
 use App\Services\PhotoUploads;
+use App\Services\Subscriptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -40,7 +41,7 @@ class TemplateController extends Controller
             ->paginate(24)
             ->withQueryString();
 
-        return view('pages.templates', compact('categories', 'current', 'templates', 'search'));
+        return view('pages.templates', compact('categories', 'current', 'templates', 'search') + Subscriptions::badges($request->user()));
     }
 
     public function show(Request $request, string $slug): View
@@ -48,15 +49,18 @@ class TemplateController extends Controller
         $root = $this->liveRoot($slug, $request->user());
         $family = collect([$root])->merge($root->variants()->when(! $request->user()->isAdmin(), fn ($q) => $q->published())->get());
         $active = $family->firstWhere('slug', $request->query('v')) ?? $root;
-        $entitled = self::entitled($request->user());
+        $canUse = Subscriptions::canUse($request->user(), $root);
+        $entitled = $canUse && ! Subscriptions::watermarked($request->user(), $root);
 
         return view('pages.template', [
             'root' => $root,
             'active' => $active,
             'family' => $family,
             'entitled' => $entitled,
+            'canUse' => $canUse,
+            'unlockPlans' => $canUse ? collect() : Subscriptions::plansWith($root),
             'inputs' => $active->inputs(),
-            // Bigger exports are for subscribers; free users get 1x with a watermark
+            // Bigger exports come with a plan; watermarked images are 1x only
             'scales' => $entitled ? TemplateRenderer::scalesFor($active->design()) : [1],
         ]);
     }
@@ -69,7 +73,7 @@ class TemplateController extends Controller
 
         $image = $renderer->render($template->design(), $values, $photos, [
             'placeholders' => true,
-            'watermark' => ! self::entitled($request->user()),
+            'watermark' => self::watermark($request->user(), $template),
         ]);
 
         return response($renderer->encode($renderer->scaleTo($image, 720), 'jpg'), 200, ['Content-Type' => 'image/jpeg']);
@@ -81,7 +85,10 @@ class TemplateController extends Controller
         $template = $this->liveTemplate($slug, $request->user());
         $format = $request->input('format') === 'jpg' ? 'jpg' : 'png';
         [$values, $photos, $raw] = $this->inputs($request, $template, true);
-        $watermark = ! self::entitled($request->user());
+        if (! Subscriptions::canUse($request->user(), $template)) {
+            return response()->json(['message' => 'This template is not in your plan. Open Plans to unlock it.'], 403);
+        }
+        $watermark = self::watermark($request->user(), $template);
         $scale = (int) $request->input('scale', 1);
         $scale = ! $watermark && in_array($scale, TemplateRenderer::scalesFor($template->design()), true) ? $scale : 1;
 
@@ -126,9 +133,10 @@ class TemplateController extends Controller
         ]);
     }
 
-    public static function entitled(User $user): bool
+    /** Locked templates can still be previewed, always with a watermark. */
+    private static function watermark(User $user, Template $template): bool
     {
-        return $user->isAdmin() || $user->activeSubscription() !== null;
+        return ! Subscriptions::canUse($user, $template) || Subscriptions::watermarked($user, $template);
     }
 
     public static function liveMain()
