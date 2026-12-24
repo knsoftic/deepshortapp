@@ -80,6 +80,7 @@ php artisan deepshot:device-reset 03001234567      # unlink device; next login b
 php artisan deepshot:subscribe 03001234567 monthly --note="Easypaisa ref 123"
 php artisan deepshot:user 03001234567 admin          # admin | owner | user | suspend | activate
 php artisan deepshot:create-admin                    # new admin, or a new password for an admin (hidden typing)
+php artisan deepshot:backup                          # database backup now (--list to only list them)
 ```
 
 ## Going live (any hosting)

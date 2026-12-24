@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AssetController;
 use App\Http\Controllers\Admin\AiSettingsController;
+use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ChatController as AdminChatController;
 use App\Http\Controllers\Admin\NotificationController;
@@ -188,6 +189,16 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
     Route::post('/payment-settings/test', [PaymentSettingsController::class, 'test'])->middleware('throttle:6,1,admin.payment-settings.test')->name('payment-settings.test');
 
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+
+    // Database backups: main admin only (checked in the controller)
+    Route::controller(BackupController::class)->group(function () {
+        $backup = 'deepshot-db-[0-9-]+(-manual)?\.sql\.gz';
+        Route::get('/backups', 'index')->name('backups.index');
+        Route::put('/backups/settings', 'settings')->name('backups.settings');
+        Route::post('/backups', 'store')->middleware('throttle:3,1,admin.backups.store')->name('backups.store');
+        Route::get('/backups/{name}', 'download')->where('name', $backup)->middleware('throttle:20,1,admin.backups.download')->name('backups.download');
+        Route::delete('/backups/{name}', 'destroy')->where('name', $backup)->middleware('throttle:30,1,admin.backups.destroy')->name('backups.destroy');
+    });
     Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
 
     Route::controller(TemplateTransferController::class)->group(function () {

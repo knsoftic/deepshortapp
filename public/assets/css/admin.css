@@ -235,6 +235,12 @@ a.stat:hover { transform: translateY(-2px); }
 .settings-nav { display: none; }
 .settings-group { scroll-margin-top: 80px; }
 .setting { display: grid; gap: 6px; }
+.backup-top { margin-bottom: 16px; }
+.backup-stats { grid-template-columns: 1fr 1fr; }
+.backup-stats > div { display: grid; gap: 2px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.backup-stats strong { font-size: var(--fs-xl); }
+.backup-stats small { color: var(--muted); font-size: var(--fs-xs); }
+.panel-body.steps { padding-left: 38px; }
 .setting-label { font-size: var(--fs-base); font-weight: 700; }
 .setting-help { color: var(--muted); font-size: var(--fs-xs); }
 .save-bar {

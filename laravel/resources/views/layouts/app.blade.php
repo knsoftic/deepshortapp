@@ -21,6 +21,7 @@
         ['route' => 'admin.devices.index', 'match' => 'admin.devices.*', 'label' => 'Device requests', 'icon' => 'phone', 'badge' => $pendingDeviceCount ?? 0],
         ['route' => 'admin.notifications', 'match' => 'admin.notifications', 'label' => 'Notifications', 'icon' => 'bell'],
         ['route' => 'admin.settings.index', 'match' => 'admin.settings.*', 'label' => 'Site settings', 'icon' => 'settings'],
+        ...(\App\Support\Admins::isOwner($user) ? [['route' => 'admin.backups.index', 'match' => 'admin.backups.*', 'label' => 'Backups', 'icon' => 'save']] : []),
     ] : [
         ['route' => 'home', 'match' => 'home', 'label' => 'Home', 'icon' => 'home'],
         ['route' => 'templates', 'match' => 'templates|studio.*', 'label' => \App\Support\Settings::word(), 'icon' => 'grid'],
@@ -128,6 +129,9 @@
                             <a role="menuitem" href="{{ route('admin.assets.index') }}"><x-icon name="image" :size="18" /> Assets</a>
                             <a role="menuitem" href="{{ route('admin.devices.index') }}"><x-icon name="phone" :size="18" /> Device requests</a>
                             <a role="menuitem" href="{{ route('admin.settings.index') }}"><x-icon name="settings" :size="18" /> Site settings</a>
+                            @if (\App\Support\Admins::isOwner($user))
+                                <a role="menuitem" href="{{ route('admin.backups.index') }}"><x-icon name="save" :size="18" /> Backups</a>
+                            @endif
                         @else
                             <a role="menuitem" href="{{ route('admin.dashboard') }}"><x-icon name="shield" :size="18" /> Admin panel</a>
                         @endif

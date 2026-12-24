@@ -262,16 +262,26 @@ CONTENTS
 ---------------------------------------------------------------------
 9. BACKUPS
 ---------------------------------------------------------------------
-  Keep both parts:
-    a) The database: cPanel > phpMyAdmin > select the database > Export
-       > Quick > SQL > Go.   (or: mysqldump -u USER -p DBNAME > backup.sql)
-    b) Uploaded files: the folder laravel/storage/app
+  Automatic: Admin > Backups (main admin only) saves a compressed copy
+  of the whole database every day (time and how many to keep are set
+  there; older ones are deleted by themselves). "Back up now" makes one
+  at any time, and each can be downloaded or deleted.
+  Same from the Terminal:  cd ~/deepshot/laravel && php artisan deepshot:backup
+  The files are in laravel/storage/app/private/backups (never on the web).
+
+  Keep these too:
+    a) Uploaded files: the folder laravel/storage/app
        (pictures, fonts, chat pictures/voice, generated images).
-  Also keep a copy of laravel/.env in a safe place (it has the database
-  password and the APP_KEY; without the same APP_KEY, saved gateway and
-  AI secrets cannot be read).
-  Templates alone can also be saved any time with Admin > Templates >
-  "Export all".
+       Templates with all their files: Admin > Templates > "Export all".
+    b) A copy of laravel/.env in a safe place (it has the database
+       password and the APP_KEY; without the same APP_KEY, saved gateway
+       and AI secrets cannot be read).
+  Download a backup now and then and keep it off the server, so one
+  server problem cannot take both the site and its backups.
+
+  Putting a backup back: cPanel > phpMyAdmin > select the database >
+  Import > choose the .sql.gz file > Import.
+  (or: gunzip -c backup.sql.gz | mysql -u USER -p DBNAME)
 
 
 ---------------------------------------------------------------------
