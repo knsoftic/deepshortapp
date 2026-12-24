@@ -899,6 +899,40 @@
         toast('Brand colours updated', 'success');
     }
 
+    /* Brand fonts (saved in site settings): listed first in every font menu, ★ adds or removes */
+    let brandFonts = [...(cfg.brandFonts || [])];
+    async function saveBrandFonts(keys) {
+        const response = await api(cfg.urls.brandFonts, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fonts: keys.slice(0, 12) }) });
+        brandFonts = await response.json();
+        renderProps();
+        toast('Brand fonts updated', 'success');
+    }
+
+    function fontChooser() {
+        const option = (f) => h('option', { value: f.key }, f.label);
+        const brand = cfg.fonts.filter((f) => brandFonts.includes(f.key));
+        const select = h('select', { class: 'ed-input', dataset: { key: 'font' } });
+        if (brand.length) {
+            const mine = h('optgroup', { label: 'Brand fonts' }, ...brand.map(option));
+            const all = h('optgroup', { label: 'All fonts' }, ...cfg.fonts.filter((f) => !brandFonts.includes(f.key)).map(option));
+            select.append(mine, all);
+        } else {
+            select.append(...cfg.fonts.map(option));
+        }
+        select.value = valueOf('font') ?? 'sans';
+        select.addEventListener('change', () => apply('font', select.value, { final: true }));
+
+        const current = () => select.value;
+        const isBrand = brandFonts.includes(current());
+        const star = h('button', {
+            type: 'button',
+            class: `ed-star${isBrand ? ' is-on' : ''}`,
+            title: isBrand ? 'Remove from brand fonts' : 'Add to brand fonts (shown first in every template)',
+            onclick: () => saveBrandFonts(brandFonts.includes(current()) ? brandFonts.filter((k) => k !== current()) : [...brandFonts, current()]),
+        }, isBrand ? '★' : '☆');
+        return h('label', { class: 'ed-field ed-wide' }, h('span', {}, 'Font'), h('div', { class: 'ed-font-row' }, select, star));
+    }
+
     function button(label, onclick, cls = '') {
         return h('button', { type: 'button', class: `ed-btn ed-btn-block ${cls}`, onclick }, label);
     }
@@ -989,7 +1023,7 @@
             panel.push(section('Text',
                 text('Text', 'text', { area: true }),
                 inputChips(),
-                choose('Font', 'font', cfg.fonts.map((f) => [f.key, f.label])),
+                fontChooser(),
                 color('Colour', 'color'),
                 row(num('Size', 'size', { min: 4, max: 1000, step: 1, suffix: 'px' }), num('Line h.', 'lineHeight', { min: 0.5, max: 4, step: 0.05 })),
                 num('Letter spacing', 'letterSpacing', { min: -20, max: 200, step: 0.5 }),
@@ -1081,7 +1115,15 @@
             area.value = area.value.slice(0, start) + token + area.value.slice(end);
             area.focus();
             area.selectionStart = area.selectionEnd = start + token.length;
+            // Users type their own words here: shrink long ones so they never spill out of the box
+            const autoFit = selLayers().some((l) => l.type === 'text' && l.fit !== 'shrink');
+            if (autoFit) apply('fit', 'shrink');
             apply('text', area.value, { final: true });
+            if (autoFit) {
+                const fitToggle = $('input[data-key="fit"]', els.props);
+                if (fitToggle) fitToggle.checked = true;
+                toast('Auto-fit is on: long words shrink to fit the box', 'success');
+            }
         };
         return h('div', { class: 'ed-chips' },
             h('span', { class: 'ed-hint' }, 'Insert input:'),

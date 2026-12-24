@@ -127,6 +127,7 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::get('/templates/{template}/versions', 'versions')->name('templates.versions');
         Route::get('/templates/{template}/versions/{version}', 'version')->name('templates.version');
         Route::post('/palette', 'savePalette')->name('palette');
+        Route::post('/brand-fonts', 'saveBrandFonts')->name('brand-fonts');
         Route::get('/templates/create', 'create')->name('templates.create');
         Route::post('/templates', 'store')->name('templates.store');
         Route::post('/templates/reorder', 'reorder')->name('templates.reorder');

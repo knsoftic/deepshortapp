@@ -497,3 +497,9 @@ textarea.ed-input { height: auto; padding: 8px 9px; resize: vertical; line-heigh
     .ed-mobile-nav button.is-active { color: var(--primary) !important; }
     .ed-handle { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
 }
+
+/* Brand fonts: star next to the font menu */
+.ed-font-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.ed-star { width: 38px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--muted) !important; font-size: 18px !important; line-height: 1; cursor: pointer; }
+.ed-star:hover { color: #f5b301 !important; }
+.ed-star.is-on { color: #f5b301 !important; border-color: rgba(245,179,1,.5); }

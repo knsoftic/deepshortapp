@@ -134,6 +134,7 @@ class TemplateController extends Controller
                 'inputTypes' => TemplateFields::TYPES,
                 'dateFormats' => TemplateFields::DATE_FORMATS,
                 'palette' => self::palette(),
+                'brandFonts' => self::brandFonts(),
                 'urls' => [
                     'save' => route('admin.templates.update', $template),
                     'preview' => route('admin.templates.preview', $template),
@@ -146,6 +147,7 @@ class TemplateController extends Controller
                     'back' => route('admin.templates.index'),
                     'versions' => route('admin.templates.versions', $template),
                     'palette' => route('admin.palette'),
+                    'brandFonts' => route('admin.brand-fonts'),
                     'export' => route('admin.templates.export', $template->root()),
                     'userView' => route('studio.show', $template->root()->slug),
                 ],
@@ -315,6 +317,30 @@ class TemplateController extends Controller
         $colors = json_decode(Settings::get('editor.palette') ?: '[]', true);
 
         return is_array($colors) ? array_values(array_filter(array_map([DesignSanitizer::class, 'color'], $colors))) : [];
+    }
+
+    /** Brand fonts shown first in every font menu of the editor. */
+    public static function brandFonts(): array
+    {
+        $keys = json_decode(Settings::get('editor.brand_fonts') ?: '[]', true);
+
+        return is_array($keys) ? self::validFonts($keys) : [];
+    }
+
+    public function saveBrandFonts(Request $request): JsonResponse
+    {
+        $request->validate(['fonts' => ['present', 'array', 'max:12'], 'fonts.*' => ['string', 'max:30']]);
+        $keys = self::validFonts($request->input('fonts', []));
+        Settings::save(['editor.brand_fonts' => json_encode($keys)]);
+
+        return response()->json($keys);
+    }
+
+    private static function validFonts(array $keys): array
+    {
+        $known = array_column(Fonts::options(), 'key');
+
+        return array_values(array_unique(array_filter($keys, fn ($k) => is_string($k) && in_array($k, $known, true))));
     }
 
     public function savePalette(Request $request): JsonResponse
