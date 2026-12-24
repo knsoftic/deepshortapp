@@ -53,6 +53,11 @@
     @case('wand')<path d="m15 4 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z"/><path d="M4 20 14 10"/>@break
     @case('ban')<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>@break
     @case('wallet')<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 9h-5a3 3 0 0 0 0 6h5Z"/>@break
+    @case('chat')<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 20.5l1.4-5.1A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8.5 11.5h.01M12.5 11.5h.01M16.5 11.5h.01" stroke-width="2.6"/>@break
+    @case('whatsapp')<path d="M3.5 20.5 5 16.2a8.6 8.6 0 1 1 3.1 3Z"/><path d="M9.2 8.6c-.4 2.6 3.2 6.4 6 6.1l.9-1.5-1.9-1-1 .8c-.9-.4-1.7-1.2-2.1-2.1l.8-1-1-1.9Z" stroke-width="1.6"/>@break
+    @case('telegram')<path d="M21.5 3.5 2.8 10.7c-.8.3-.8 1.4 0 1.6l4.7 1.6 1.8 5.6c.2.7 1.1.9 1.6.4l2.6-2.4 4.8 3.5c.6.4 1.4.1 1.6-.6L22.8 4.8c.2-.9-.6-1.6-1.3-1.3Z"/><path d="m7.5 13.9 9.8-6.2-6.9 7.2"/>@break
+    @case('bell')<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>@break
+    @case('send')<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>@break
     @case('refresh')<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/>@break
     @default<circle cx="12" cy="12" r="9"/>
 @endswitch

@@ -15,6 +15,7 @@
         ['route' => 'admin.users.index', 'match' => 'admin.users.*', 'label' => 'Users', 'icon' => 'user'],
         ['route' => 'admin.plans.index', 'match' => 'admin.plans.*', 'label' => 'Plans', 'icon' => 'crown'],
         ['route' => 'admin.payments.index', 'match' => 'admin.payments.*|admin.payment-settings.*', 'label' => 'Payments', 'icon' => 'wallet', 'badge' => $pendingPaymentCount ?? 0],
+        ['route' => 'admin.chat.index', 'match' => 'admin.chat.*', 'label' => 'Chat', 'icon' => 'chat', 'badge' => $unreadChatCount ?? 0],
         ['route' => 'admin.devices.index', 'match' => 'admin.devices.*', 'label' => 'Device requests', 'icon' => 'phone', 'badge' => $pendingDeviceCount ?? 0],
         ['route' => 'admin.settings.index', 'match' => 'admin.settings.*', 'label' => 'Site settings', 'icon' => 'settings'],
     ] : [
@@ -110,6 +111,8 @@
                         @if ($inAdmin)
                             <a role="menuitem" href="{{ route('home') }}"><x-icon name="arrow-left" :size="18" /> Back to app</a>
                             <a role="menuitem" href="{{ route('admin.categories.index') }}"><x-icon name="sparkle" :size="18" /> Categories</a>
+                            <a role="menuitem" href="{{ route('admin.chat.index') }}"><x-icon name="chat" :size="18" /> Chat</a>
+                            <a role="menuitem" href="{{ route('admin.notifications') }}"><x-icon name="bell" :size="18" /> Phone notifications</a>
                             <a role="menuitem" href="{{ route('admin.payments.index') }}"><x-icon name="wallet" :size="18" /> Payments</a>
                             <a role="menuitem" href="{{ route('admin.plans.index') }}"><x-icon name="crown" :size="18" /> Plans</a>
                             <a role="menuitem" href="{{ route('admin.assets.index') }}"><x-icon name="image" :size="18" /> Assets</a>
@@ -142,6 +145,10 @@
     </div>
 
     {{-- Mobile bottom navigation --}}
+    @unless ($inAdmin || request()->routeIs('chat', 'studio.*'))
+        <x-contact-button :chat="($site['contact.chat'] ?? '0') === '1'" />
+    @endunless
+
     <nav class="bottom-nav" aria-label="Main">
         @foreach ($bottom as $item)
             @if ($item === 'create')

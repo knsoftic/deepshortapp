@@ -62,6 +62,7 @@ class RegisterController extends Controller
         DeviceGuard::startSession($user, $request);
 
         Activity::log($request, 'registered', $user);
+        \App\Services\Push\AdminAlerts::send('signup', 'New sign-up', $user->name.' · '.\App\Support\Phone::display($user->whatsapp), route('admin.users.show', $user, false));
 
         return redirect()->route('home')->with('status', 'Welcome to Deep Shot! Your account is now locked to this device.');
     }

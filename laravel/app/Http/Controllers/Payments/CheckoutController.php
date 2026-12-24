@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Services\Payments\HaoxPay;
+use App\Services\Push\AdminAlerts;
 use App\Services\Payments\Payments;
 use App\Support\PaymentSettings;
 use App\Support\Phone;
@@ -97,6 +98,8 @@ class CheckoutController extends Controller
             'sender_name' => $data['sender_name'] ?? null,
             'proof_path' => isset($data['proof']) ? $this->storeProof($request, $data['proof']) : null,
         ]);
+
+        AdminAlerts::send('payment', 'Payment to approve: Rs '.number_format($payment->amount), $request->user()->name.' · '.$payment->plan_name.' · TID '.$payment->transaction_id, route('admin.payments.show', $payment, false));
 
         return redirect()->route('payments.show', $payment)->with('status', 'Payment sent for approval. Your plan starts as soon as it is checked.');
     }

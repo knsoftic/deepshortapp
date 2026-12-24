@@ -43,6 +43,8 @@ class AppServiceProvider extends ServiceProvider
                 static $payments = null;
                 $view->with('pendingDeviceCount', $pending ??= DeviceChangeRequest::where('status', 'pending')->count());
                 $view->with('pendingPaymentCount', $payments ??= \App\Models\Payment::where('status', 'review')->count());
+                static $chats = null;
+                $view->with('unreadChatCount', $chats ??= \App\Models\ChatMessage::where('from_admin', false)->whereNull('read_at')->distinct()->count('user_id'));
             }
         });
     }

@@ -61,6 +61,7 @@ class DeviceLockController extends Controller
         );
 
         Activity::log($request, 'device_change_requested', $user);
+        \App\Services\Push\AdminAlerts::send('device', 'Device change request', $user->name.' wants to use '.DeviceGuard::label($request).' · '.\App\Support\Phone::display($user->whatsapp), route('admin.devices.index', [], false));
 
         return redirect()->route('device.locked')
             ->with('status', 'Request sent. You can log in on this device once it is approved.');

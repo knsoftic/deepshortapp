@@ -79,6 +79,7 @@ class GatewayCallbackController extends Controller
         }
 
         if ($status['amount'] < $expected) {
+            \App\Services\Push\AdminAlerts::send('payment', 'Check payment: amount short', $payment->user?->name.' · '.$payment->reference, route('admin.payments.show', $payment, false));
             Payments::reject($payment, 'review', null, 'Gateway received Rs '.number_format($status['amount'] / 100, 2).' instead of Rs '.number_format($payment->amount).'. Check before approving.');
 
             return $this->reply('SUCCESS');

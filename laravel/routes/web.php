@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Admin\AssetController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\ChatController as AdminChatController;
+use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeviceRequestController;
 use App\Http\Controllers\Admin\PaymentController as AdminPaymentController;
@@ -15,6 +17,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\DeviceLockController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Chat\ChatController;
 use App\Http\Controllers\Dashboard\AccountController;
 use App\Http\Controllers\Dashboard\PageController;
 use App\Http\Controllers\Payments\CheckoutController;
@@ -79,6 +82,11 @@ Route::middleware(['auth', 'device.session'])->group(function () {
     Route::put('/account/profile', [AccountController::class, 'updateProfile'])->name('account.profile');
     Route::put('/account/password', [AccountController::class, 'updatePassword'])->middleware('throttle:6,1')->name('account.password');
 
+    // Live chat with support
+    Route::get('/chat', [ChatController::class, 'show'])->name('chat');
+    Route::get('/chat/messages', [ChatController::class, 'messages'])->middleware('throttle:40,1')->name('chat.messages');
+    Route::post('/chat', [ChatController::class, 'store'])->middleware('throttle:15,1')->name('chat.store');
+
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });
 
@@ -141,6 +149,21 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::post('/payments/{payment}/approve', 'approve')->name('payments.approve');
         Route::post('/payments/{payment}/reject', 'reject')->name('payments.reject');
         Route::post('/payments/{payment}/check', 'check')->middleware('throttle:10,1')->name('payments.check');
+    });
+
+    Route::controller(AdminChatController::class)->group(function () {
+        Route::get('/chat', 'index')->name('chat.index');
+        Route::get('/chat/{user}', 'show')->name('chat.show');
+        Route::get('/chat/{user}/messages', 'messages')->middleware('throttle:60,1')->name('chat.messages');
+        Route::post('/chat/{user}', 'store')->middleware('throttle:30,1')->name('chat.store');
+    });
+
+    Route::controller(NotificationController::class)->group(function () {
+        Route::get('/notifications', 'index')->name('notifications');
+        Route::get('/notifications/pending', 'pending')->middleware('throttle:60,1')->name('notifications.pending');
+        Route::post('/notifications/subscribe', 'subscribe')->middleware('throttle:10,1')->name('notifications.subscribe');
+        Route::post('/notifications/test', 'test')->middleware('throttle:5,1')->name('notifications.test');
+        Route::delete('/notifications/{subscription}', 'unsubscribe')->name('notifications.unsubscribe');
     });
 
     Route::get('/payment-settings', [PaymentSettingsController::class, 'edit'])->name('payment-settings.edit');

@@ -31,6 +31,10 @@ class Payments
                 'reviewed_at' => $reviewer ? now() : null,
             ]);
 
+            if ($reviewer === null) {
+                \App\Services\Push\AdminAlerts::send('payment', 'Paid: Rs '.number_format($locked->amount), ($locked->user?->name ?? 'User').' · '.$locked->plan_name.' · '.$locked->channelLabel(), route('admin.payments.show', $locked, false));
+            }
+
             return $locked;
         });
     }

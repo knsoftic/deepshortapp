@@ -63,6 +63,12 @@ class Settings
             'plans.payment_note' => ['How to pay (no payment method on)', 'textarea', 'Send your payment and your account WhatsApp number to our support. Your plan is activated as soon as the payment is confirmed.', ''],
             'support.contact' => ['Support contact', 'text', '', 'WhatsApp number or email, shown on the Plans page.'],
         ],
+        'Help button' => [
+            'contact.whatsapp' => ['WhatsApp number', 'text', '', 'With country code, e.g. 923001234567. Leave empty to hide WhatsApp.'],
+            'contact.telegram' => ['Telegram username', 'text', '', 'Without @. Leave empty to hide Telegram.'],
+            'contact.chat' => ['Live chat', 'toggle', '1', 'Users can message you inside the app; you get a notification.'],
+            'contact.message' => ['Message text', 'textarea', "Assalam o Alaikum, I need help with Deep Shot.\n\nName: {name}\nWhatsApp: {whatsapp}\nPlan: {plan}\nUser ID: {id}", 'Written for the user before they send it on WhatsApp or Telegram. {name}, {whatsapp}, {plan} and {id} become their details.'],
+        ],
     ];
 
     /** @var array<string, string>|null */
