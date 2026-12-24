@@ -9,11 +9,11 @@ use Illuminate\Support\Str;
 
 class Activity
 {
-    public static function log(Request $request, string $event, ?User $user = null, ?string $email = null): void
+    public static function log(Request $request, string $event, ?User $user = null, ?string $login = null): void
     {
         LoginActivity::create([
             'user_id' => $user?->getKey(),
-            'email' => $email !== null ? Str::limit(Str::lower($email), 188, '') : $user?->email,
+            'login' => $login !== null ? Str::limit($login, 30, '') : $user?->whatsapp,
             'event' => $event,
             'ip_address' => $request->ip(),
             'user_agent' => Str::limit((string) $request->userAgent(), 250, ''),

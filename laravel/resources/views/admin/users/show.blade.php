@@ -9,7 +9,7 @@
         <span class="avatar avatar-lg">{{ $user->initials() }}</span>
         <div class="grow">
             <h2>{{ $user->name }}</h2>
-            <p>{{ $user->email }}</p>
+            <p>{{ \App\Support\Phone::display($user->whatsapp) }}</p>
             <div class="row">
                 @if ($user->isAdmin())<span class="pill pill-primary">Admin</span>@endif
                 <span class="pill {{ $user->status === 'active' ? 'pill-success' : 'pill-danger' }}">{{ ucfirst($user->status) }}</span>
@@ -74,6 +74,7 @@
                 <div class="panel-body">
                     <dl class="kv">
                         <dt>Device</dt><dd>{{ $user->device_label ?? 'Not locked yet' }} @if ($deviceId)<span class="device-id">{{ $deviceId }}</span>@endif</dd>
+                        @if ($user->device_flags > 0)<dt>Sharing caught</dt><dd><span class="pill pill-warning">{{ $user->device_flags }} time(s)</span> <small class="muted">its device cookie was used on another phone or browser</small></dd>@endif
                         <dt>Locked since</dt><dd>{{ $user->device_bound_at?->format('d M Y, h:i A') ?? '—' }}</dd>
                         <dt>Last login</dt><dd>{{ $user->last_login_at?->format('d M Y, h:i A') ?? '—' }}</dd>
                         <dt>Last IP</dt><dd>{{ $user->last_login_ip ?? '—' }}</dd>

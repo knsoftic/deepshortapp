@@ -79,7 +79,7 @@
             <span class="avatar">{{ $user->initials() }}</span>
             <span class="side-user-text">
                 <strong>{{ $user->name }}</strong>
-                <small>{{ $user->email }}</small>
+                <small>{{ \App\Support\Phone::display($user->whatsapp) }}</small>
             </span>
         </div>
     </aside>
@@ -101,7 +101,7 @@
                         <span class="avatar">{{ $user->initials() }}</span>
                         <span>
                             <strong>{{ $user->name }}</strong>
-                            <small>{{ $user->email }}</small>
+                            <small>{{ \App\Support\Phone::display($user->whatsapp) }}</small>
                         </span>
                     </div>
                     @if ($user->isAdmin())

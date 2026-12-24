@@ -39,6 +39,7 @@ class Settings
             'auth.login_subtitle' => ['Login sub-heading', 'text', 'Sign in to continue', ''],
             'auth.register_title' => ['Sign up heading', 'text', 'Create your account', ''],
             'auth.register_subtitle' => ['Sign up sub-heading', 'text', 'Your account will be locked to this device for safety.', ''],
+            'auth.country_code' => ['Default country code', 'text', '92', 'Added to WhatsApp numbers typed with a leading 0 (92 = Pakistan).'],
         ],
         'Home page' => [
             'home.eyebrow' => ['Greeting', 'text', 'Welcome back', 'Small line above the user\'s name.'],
@@ -63,7 +64,7 @@ class Settings
             'plans.monthly_price' => ['Monthly price', 'text', 'Rs 899', ''],
             'plans.features' => ['Plan features', 'textarea', "Unlimited HD downloads\nNo watermark\nAll premium templates\nDesigns saved in your account", 'One feature per line.'],
             'plans.button' => ['Plan button label', 'text', 'Contact to subscribe', ''],
-            'plans.payment_note' => ['How to pay', 'textarea', 'Send your payment and account email to our support. Your plan is activated as soon as the payment is confirmed.', ''],
+            'plans.payment_note' => ['How to pay', 'textarea', 'Send your payment and your account WhatsApp number to our support. Your plan is activated as soon as the payment is confirmed.', ''],
             'support.contact' => ['Support contact', 'text', '', 'WhatsApp number or email, shown on the Plans page.'],
         ],
     ];

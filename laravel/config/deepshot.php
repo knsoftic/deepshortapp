@@ -11,17 +11,23 @@ return [
     | is bound to the first device it is used on and refuses every other one
     | until an admin approves a device change.
     |
-    | fingerprint_recovery lets the *same* device re-bind automatically when its
-    | cookie was cleared (or on iOS, when the installed app has its own storage),
-    | as long as the stable hardware fingerprint matches what was bound.
+    | The device token changes every rotate_minutes. If an old token is used after
+    | that (plus grace_seconds for requests already on their way), the cookie was
+    | copied to another device: every session ends and the account is flagged.
+    |
+    | fingerprint_recovery (off by default) lets a device whose cookie was cleared
+    | re-bind when its fingerprint matches. Phones of the same model can share a
+    | fingerprint, so keep it off to stop accounts being shared between friends.
     |
     */
 
     'device' => [
         'cookie' => 'ds_device',
         'cookie_minutes' => 60 * 24 * 365 * 5,
-        'fingerprint_recovery' => (bool) env('DS_FINGERPRINT_RECOVERY', true),
+        'fingerprint_recovery' => (bool) env('DS_DEVICE_RECOVERY', false),
         'block_window_minutes' => 15,
+        'rotate_minutes' => 15,
+        'grace_seconds' => 90,
     ],
 
     /*

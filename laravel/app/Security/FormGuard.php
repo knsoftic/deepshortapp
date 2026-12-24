@@ -19,11 +19,11 @@ class FormGuard
         $tooFast = ! is_float($started) || microtime(true) - $started < config('deepshot.login.min_form_seconds');
 
         if (filled($request->input('ds_hp')) || $tooFast) {
-            throw ValidationException::withMessages(['email' => 'Please wait a moment and try again.']);
+            throw ValidationException::withMessages(['whatsapp' => 'Please wait a moment and try again.']);
         }
 
         if (DeviceGuard::token($request) === null) {
-            throw ValidationException::withMessages(['email' => 'Please enable cookies and reload the page.']);
+            throw ValidationException::withMessages(['whatsapp' => 'Please enable cookies and reload the page.']);
         }
     }
 }

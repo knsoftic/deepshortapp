@@ -7,7 +7,7 @@
         <span class="avatar avatar-lg">{{ $user->initials() }}</span>
         <div>
             <h2>{{ $user->name }}</h2>
-            <p>{{ $user->email }}</p>
+            <p>{{ \App\Support\Phone::display($user->whatsapp) }}</p>
             <small>Member since {{ $user->created_at->format('M Y') }}</small>
         </div>
     </section>

@@ -13,12 +13,12 @@
         @include('partials.bot-guard')
 
         <div class="field">
-            <label class="field-label" for="email">Email</label>
-            <div class="field-control @error('email') has-error @enderror">
-                <x-icon name="mail" :size="20" />
-                <input id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="username" inputmode="email" maxlength="191" required autofocus>
+            <label class="field-label" for="whatsapp">WhatsApp number</label>
+            <div class="field-control @error('whatsapp') has-error @enderror">
+                <x-icon name="phone" :size="20" />
+                <input id="whatsapp" type="tel" name="whatsapp" value="{{ old('whatsapp') }}" autocomplete="username" inputmode="tel" maxlength="25" placeholder="03xx xxxxxxx" required autofocus>
             </div>
-            @error('email')<p class="field-error">{{ $message }}</p>@enderror
+            @error('whatsapp')<p class="field-error">{{ $message }}</p>@enderror
         </div>
 
         <div class="field">

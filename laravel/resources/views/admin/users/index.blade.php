@@ -13,7 +13,7 @@
     <form class="toolbar" method="GET">
         <label class="search grow">
             <x-icon name="search" :size="18" />
-            <input class="input" type="search" name="q" value="{{ $search }}" placeholder="Search by name or email" aria-label="Search users">
+            <input class="input" type="search" name="q" value="{{ $search }}" placeholder="Search by name or WhatsApp" aria-label="Search users">
         </label>
         @if ($filter)<input type="hidden" name="filter" value="{{ $filter }}">@endif
     </form>
@@ -46,8 +46,9 @@
                                         <strong>{{ $user->name }}
                                             @if ($user->isAdmin())<span class="pill pill-primary">Admin</span>@endif
                                             @if ($user->status === 'suspended')<span class="pill pill-danger">Suspended</span>@endif
+                                            @if ($user->device_flags > 0)<span class="pill pill-warning" title="Its device cookie was used on another phone or browser">Shared ×{{ $user->device_flags }}</span>@endif
                                         </strong>
-                                        <small>{{ $user->email }}</small>
+                                        <small>{{ \App\Support\Phone::display($user->whatsapp) }}</small>
                                     </span>
                                 </span>
                             </td>

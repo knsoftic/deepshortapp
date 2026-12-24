@@ -33,7 +33,16 @@ class EnsureDeviceSession
             return $this->kick($request, 'session_revoked', 'You were signed out because your account was signed in again.');
         }
 
-        if (! DeviceGuard::matches($user, $request)) {
+        $device = DeviceGuard::verify($user, $request);
+
+        if ($device === 'cloned') {
+            // The same device cookie is in use on two phones or browsers: end every session.
+            $user->forceFill(['session_key' => null, 'device_flags' => $user->device_flags + 1])->save();
+
+            return $this->kick($request, 'device_cloned', 'This account was opened on another device, so you were signed out. Log in again on your own phone.');
+        }
+
+        if ($device !== 'ok') {
             return $this->kick($request, 'device_mismatch', 'This device is not authorised for your account.');
         }
 

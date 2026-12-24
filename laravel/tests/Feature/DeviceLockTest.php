@@ -1,0 +1,180 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/**
+ * Accounts use a WhatsApp number, live on one device only, and a copied device
+ * cookie is caught once the token has changed.
+ */
+class DeviceLockTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PASSWORD = 'Secret-Pass-123';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Sessions live in the database so every request starts from a fresh session object, as on a real server.
+        config(['deepshot.login.min_form_seconds' => 0, 'session.driver' => 'database']);
+    }
+
+    /** A "browser": its own cookies, sent with every request and updated from every reply. */
+    private function browser(): array
+    {
+        return ['ds_device' => Str::random(64)];
+    }
+
+    private function send(array &$jar, string $method, string $uri, array $data = [], bool $keepCookies = true): TestResponse
+    {
+        $this->app['auth']->forgetGuards();
+        $this->app['session']->forgetDrivers();
+        $this->app->forgetInstance('session.store');
+        $this->app['cookie']->flushQueuedCookies();
+        $this->defaultCookies = [];
+        $this->withCookies($jar);
+
+        $response = $this->call($method, $uri, $data, $this->prepareCookiesForRequest());
+
+        if ($keepCookies) {
+            foreach ($response->headers->getCookies() as $cookie) {
+                $value = $response->getCookie($cookie->getName())?->getValue();
+                if ($value !== null) {
+                    $jar[$cookie->getName()] = $value;
+                }
+            }
+        }
+
+        return $response;
+    }
+
+    private function register(array &$jar, string $number = '0300 1234567'): TestResponse
+    {
+        $this->send($jar, 'GET', '/register');
+
+        return $this->send($jar, 'POST', '/register', [
+            '_token' => csrf_token(),
+            'name' => 'Ali Khan',
+            'whatsapp' => $number,
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ]);
+    }
+
+    private function login(array &$jar, string $number = '03001234567'): TestResponse
+    {
+        $this->send($jar, 'GET', '/login');
+
+        return $this->send($jar, 'POST', '/login', ['_token' => csrf_token(), 'whatsapp' => $number, 'password' => self::PASSWORD]);
+    }
+
+    public function test_sign_up_uses_whatsapp_number_and_locks_the_device(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $phone = $this->browser();
+
+        $this->register($phone)->assertRedirect(route('home'));
+
+        $user = User::sole();
+        $this->assertSame('+923001234567', $user->whatsapp);
+        $this->assertNotNull($user->device_hash);
+        $this->send($phone, 'GET', '/')->assertOk();
+    }
+
+    public function test_the_same_number_cannot_sign_up_twice(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $first = $this->browser();
+        $this->register($first);
+
+        $second = $this->browser();
+        $response = $this->register($second, '+92 300 1234567');
+        $response->assertRedirect('/register');
+        $this->assertSame(['whatsapp'], array_keys($response->exception->errors()));
+        $this->assertSame(1, User::count());
+    }
+
+    public function test_right_password_on_another_phone_is_blocked(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $owner = $this->browser();
+        $this->register($owner);
+
+        $friend = $this->browser();
+        $this->login($friend)->assertRedirect(route('device.locked'));
+        $this->send($friend, 'GET', '/')->assertRedirect(route('login'));
+    }
+
+    public function test_logging_out_does_not_free_the_account_for_another_phone(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $owner = $this->browser();
+        $this->register($owner);
+        $this->send($owner, 'POST', '/logout', ['_token' => csrf_token()]);
+
+        $friend = $this->browser();
+        $this->login($friend)->assertRedirect(route('device.locked'));
+
+        $this->login($owner)->assertRedirect(route('home'));
+    }
+
+    public function test_a_copied_device_cookie_is_caught_after_the_token_changes(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $owner = $this->browser();
+        $this->register($owner);
+        $copy = $owner; // every cookie copied to a second phone
+
+        $this->travel(16)->minutes();
+        $this->send($owner, 'GET', '/')->assertOk();      // gets a new device token
+        $this->assertNotSame($copy['ds_device'], $owner['ds_device']);
+        $this->send($owner, 'GET', '/')->assertOk();      // uses it: the old one is now dead
+
+        $this->travel(2)->minutes();
+        $this->send($copy, 'GET', '/')->assertRedirect(route('login'));
+
+        $user = User::sole();
+        $this->assertSame(1, $user->device_flags);
+        $this->assertNull($user->session_key);
+        $this->send($owner, 'GET', '/')->assertRedirect(route('login')); // every session ended
+
+        $this->login($copy)->assertRedirect(route('device.locked'));      // the copy cannot get back in
+        $this->login($owner)->assertRedirect(route('home'));              // the real phone can
+    }
+
+    public function test_a_lost_reply_on_a_weak_network_is_not_taken_as_sharing(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $owner = $this->browser();
+        $this->register($owner);
+
+        $this->travel(16)->minutes();
+        $this->send($owner, 'GET', '/', [], keepCookies: false)->assertOk(); // new token never arrived
+        $this->travel(3)->minutes();
+        $this->send($owner, 'GET', '/')->assertOk();   // old token still fine, new one sent again
+        $this->send($owner, 'GET', '/')->assertOk();   // now on the new token
+
+        $this->assertSame(0, User::sole()->device_flags);
+    }
+
+    public function test_a_request_already_on_its_way_during_the_change_is_allowed(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $owner = $this->browser();
+        $this->register($owner);
+        $old = $owner;
+
+        $this->travel(16)->minutes();
+        $this->send($owner, 'GET', '/')->assertOk();
+        $this->send($owner, 'GET', '/')->assertOk();
+        $this->send($old, 'GET', '/', [], keepCookies: false)->assertOk(); // seconds later: in flight
+
+        $this->assertSame(0, User::sole()->device_flags);
+    }
+}

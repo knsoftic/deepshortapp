@@ -8,13 +8,13 @@ use Illuminate\Console\Command;
 
 class SubscriptionGrant extends Command
 {
-    protected $signature = 'deepshot:subscribe {email} {plan : weekly or monthly} {--note= : Payment reference}';
+    protected $signature = 'deepshot:subscribe {whatsapp : WhatsApp number} {plan : weekly or monthly} {--note= : Payment reference}';
 
     protected $description = 'Activate or extend a subscription for a user';
 
     public function handle(): int
     {
-        $user = User::where('email', strtolower($this->argument('email')))->first();
+        $user = User::findByWhatsapp($this->argument('whatsapp'));
         $plan = $this->argument('plan');
 
         if ($user === null) {
@@ -31,7 +31,7 @@ class SubscriptionGrant extends Command
 
         $subscription = Subscriptions::grant($user, $plan, $this->option('note'));
 
-        $this->info("{$user->email}: {$subscription->planLabel()} plan active until {$subscription->ends_at->format('d M Y, h:i A')}");
+        $this->info("{$user->name} ({$user->whatsapp}): {$subscription->planLabel()} plan active until {$subscription->ends_at->format('d M Y, h:i A')}");
 
         return self::SUCCESS;
     }

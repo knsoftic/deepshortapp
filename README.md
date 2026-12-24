@@ -59,10 +59,10 @@ First-time setup on a new machine: `cd laravel`, `composer install`, copy `.env.
 
 | Protection | How |
 |---|---|
-| Account locked to one device | Encrypted HttpOnly device cookie; only its HMAC is stored. Other devices are refused until an admin approves a device change. |
+| Account locked to one device | Encrypted HttpOnly device cookie; only its HMAC is stored. Other devices are refused until an admin approves a device change. The token changes every 15 minutes; if an old copy is used on a second phone, every session ends and the admin sees a "Shared" flag. |
 | One active session | Every login rotates a session key; older sessions are signed out on their next request. |
-| Brute-force protection | 5 wrong passwords per email+IP, 10 per account, 25 per IP → 15-minute lock. |
-| Password storage | Argon2id hashing. Constant-time check so attackers cannot tell which emails exist. |
+| Brute-force protection | 5 wrong passwords per number+IP, 10 per account, 25 per IP → 15-minute lock. |
+| Password storage | Argon2id hashing. Constant-time check so attackers cannot tell which numbers have accounts. |
 | Bot sign-ups | Honeypot field + minimum form time + rate limits. |
 | Browser hardening | Strict Content-Security-Policy, no framing (clickjacking), nosniff, HSTS on HTTPS, CSRF on every form, encrypted sessions. |
 | Private pages | Signed-in pages are `no-store`; the service worker never caches them. |
@@ -76,8 +76,8 @@ Run from `Deep Short/laravel`:
 ```bash
 php artisan deepshot:device-requests                 # list pending device changes
 php artisan deepshot:device-approve 3                # approve request #3
-php artisan deepshot:device-reset user@mail.com      # unlink device; next login binds a new one
-php artisan deepshot:subscribe user@mail.com monthly --note="Easypaisa ref 123"
+php artisan deepshot:device-reset 03001234567      # unlink device; next login binds a new one
+php artisan deepshot:subscribe 03001234567 monthly --note="Easypaisa ref 123"
 php artisan deepshot:user user@mail.com admin        # admin | user | suspend | activate
 ```
 

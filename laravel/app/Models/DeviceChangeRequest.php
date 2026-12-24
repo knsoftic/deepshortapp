@@ -31,6 +31,10 @@ class DeviceChangeRequest extends Model
             'device_fp_hash' => $this->device_fp_hash,
             'device_label' => $this->device_label,
             'device_bound_at' => now(),
+            'device_next_hash' => null,
+            'device_prev_hash' => null,
+            'device_rotation_ip' => null,
+            'device_rotated_at' => now(),
             'session_key' => null,
         ])->save();
 

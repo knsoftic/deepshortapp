@@ -7,11 +7,11 @@ use App\Models\User;
 use App\Security\Activity;
 use App\Security\DeviceGuard;
 use App\Security\FormGuard;
+use App\Support\Phone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -32,21 +32,26 @@ class RegisterController extends Controller
         $key = 'register:'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages([
-                'email' => 'Too many accounts created from this network. Try again later.',
+                'whatsapp' => 'Too many accounts created from this network. Try again later.',
             ]);
         }
 
+        $request->merge(['whatsapp' => Phone::normalize($request->input('whatsapp')) ?? $request->input('whatsapp')]);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:60', 'regex:/^[\pL\s.\'-]+$/u'],
-            'email' => ['required', 'string', 'email:rfc', 'max:191', 'unique:users,email'],
+            'whatsapp' => ['required', 'string', 'regex:/^\+[1-9]\d{7,14}$/', 'unique:users,whatsapp'],
             'password' => ['required', 'string', 'max:128', 'confirmed', Password::min(8)->letters()->mixedCase()->numbers()],
+        ], [
+            'whatsapp.regex' => 'Enter a valid WhatsApp number, for example 0300 1234567.',
+            'whatsapp.unique' => 'An account already uses this WhatsApp number. Log in instead.',
         ]);
 
         RateLimiter::hit($key, 3600);
 
         $user = User::create([
             'name' => trim($data['name']),
-            'email' => Str::lower($data['email']),
+            'whatsapp' => $data['whatsapp'],
             'password' => $data['password'],
         ]);
 

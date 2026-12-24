@@ -25,7 +25,7 @@ class DeviceRequestController extends Controller
         abort_unless($deviceRequest->status === 'pending', 404);
         $deviceRequest->load('user')->approve();
 
-        return back()->with('status', "{$deviceRequest->user->email} moved to {$deviceRequest->device_label}.");
+        return back()->with('status', "{$deviceRequest->user->name} moved to {$deviceRequest->device_label}.");
     }
 
     public function reject(DeviceChangeRequest $deviceRequest): RedirectResponse

@@ -7,13 +7,13 @@ use Illuminate\Console\Command;
 
 class UserRole extends Command
 {
-    protected $signature = 'deepshot:user {email} {action : admin | user | suspend | activate}';
+    protected $signature = 'deepshot:user {whatsapp : WhatsApp number} {action : admin | user | suspend | activate}';
 
     protected $description = 'Make a user admin, a normal user, or suspend / re-activate the account';
 
     public function handle(): int
     {
-        $user = User::where('email', strtolower($this->argument('email')))->first();
+        $user = User::findByWhatsapp($this->argument('whatsapp'));
 
         if ($user === null) {
             $this->error('User not found.');
@@ -36,7 +36,7 @@ class UserRole extends Command
         }
 
         $user->forceFill($changes)->save();
-        $this->info("{$user->email}: role={$user->role}, status={$user->status}");
+        $this->info("{$user->name} ({$user->whatsapp}): role={$user->role}, status={$user->status}");
 
         return self::SUCCESS;
     }

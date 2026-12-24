@@ -26,7 +26,7 @@ class DeviceRequests extends Command
             ['ID', 'User', 'Current device', 'Requested device', 'IP', 'Requested'],
             $requests->map(fn ($r) => [
                 $r->id,
-                $r->user->email,
+                $r->user->whatsapp,
                 trim(($r->user->device_label ?? '-').' '.DeviceGuard::shortId($r->user->device_hash)),
                 trim($r->device_label.' '.DeviceGuard::shortId($r->device_hash)),
                 $r->ip_address,

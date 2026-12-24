@@ -20,7 +20,7 @@ class UserController extends Controller
 
         $users = User::query()
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
-                ->where('email', 'like', '%'.addcslashes($search, '%_').'%')
+                ->where('whatsapp', 'like', '%'.addcslashes(preg_replace('/\D/', '', $search) ?: $search, '%_').'%')
                 ->orWhere('name', 'like', '%'.addcslashes($search, '%_').'%')))
             ->when($filter === 'subscribed', fn ($q) => $q->whereHas('subscriptions', fn ($s) => $s->where('status', 'active')->where('ends_at', '>', now())))
             ->when($filter === 'free', fn ($q) => $q->whereDoesntHave('subscriptions', fn ($s) => $s->where('status', 'active')->where('ends_at', '>', now())))

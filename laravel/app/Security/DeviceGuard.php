@@ -33,9 +33,14 @@ class DeviceGuard
 
     public static function issue(): void
     {
+        self::queue(Str::random(64));
+    }
+
+    private static function queue(string $token): void
+    {
         Cookie::queue(cookie(
             name: self::cookieName(),
-            value: Str::random(64),
+            value: $token,
             minutes: config('deepshot.device.cookie_minutes'),
             path: '/',
             domain: config('session.domain'),
@@ -103,14 +108,103 @@ class DeviceGuard
         return $token ? self::shortId(self::hash($token)) : '';
     }
 
-    /** Does this request come from the device the account is bound to? */
+    /**
+     * Does this request come from the device the account is bound to? (Used at login.)
+     * A token that was copied to another browser and then replaced is not accepted.
+     */
     public static function matches(User $user, Request $request): bool
     {
         $token = self::token($request);
+        if ($token === null || $user->device_hash === null) {
+            return false;
+        }
+        $hash = self::hash($token);
 
-        return $token !== null
-            && $user->device_hash !== null
-            && hash_equals($user->device_hash, self::hash($token));
+        if ($user->device_next_hash !== null && hash_equals($user->device_next_hash, $hash)) {
+            self::promote($user, $hash);
+
+            return true;
+        }
+
+        return hash_equals($user->device_hash, $hash);
+    }
+
+    /**
+     * Checks the device on every signed-in request and keeps changing its token.
+     *
+     * Every few minutes the bound browser is given a new token. Once it uses the new
+     * token, the old one is dead. If the old token shows up again later, the device
+     * cookie was copied to a second phone or browser: both are signed out and the
+     * account is flagged for the admin. Returns 'ok', 'mismatch' or 'cloned'.
+     */
+    public static function verify(User $user, Request $request): string
+    {
+        $token = self::token($request);
+        if ($token === null || $user->device_hash === null) {
+            return 'mismatch';
+        }
+        $hash = self::hash($token);
+
+        if ($user->device_next_hash !== null && hash_equals($user->device_next_hash, $hash)) {
+            self::promote($user, $hash);
+
+            return 'ok';
+        }
+
+        if (hash_equals($user->device_hash, $hash)) {
+            self::rotate($user, $request, $token);
+
+            return 'ok';
+        }
+
+        // An older token is fine only for a request that was already on its way when the token changed.
+        if ($user->device_prev_hash !== null && hash_equals($user->device_prev_hash, $hash)) {
+            $changed = $user->device_rotated_at;
+            $grace = now()->subSeconds((int) config('deepshot.device.grace_seconds'));
+
+            return $changed !== null && $changed->gt($grace) ? 'ok' : 'cloned';
+        }
+
+        return 'mismatch';
+    }
+
+    /** The browser proved it holds the new token: it becomes the only valid one. */
+    private static function promote(User $user, string $hash): void
+    {
+        $user->forceFill([
+            'device_prev_hash' => $user->device_hash,
+            'device_hash' => $hash,
+            'device_next_hash' => null,
+            'device_rotation_ip' => null,
+            'device_rotated_at' => now(),
+        ])->save();
+    }
+
+    private static function rotate(User $user, Request $request, string $token): void
+    {
+        // The next token is derived from the current one with the app key, so the same
+        // value can be sent again if the first reply was lost on a weak mobile network.
+        $next = substr(hash_hmac('sha256', 'next|'.$user->getKey().'|'.$token, (string) config('app.key')), 0, 64);
+
+        if ($user->device_next_hash === null) {
+            $last = $user->device_rotated_at ?? $user->device_bound_at;
+            if ($last !== null && $last->gt(now()->subMinutes((int) config('deepshot.device.rotate_minutes')))) {
+                return;
+            }
+            $user->forceFill([
+                'device_next_hash' => self::hash($next),
+                'device_rotation_ip' => $request->ip(),
+                'device_rotated_at' => now(),
+            ])->save();
+            self::queue($next);
+
+            return;
+        }
+
+        // Not confirmed yet: send it again, but only to the same network, or after a few minutes.
+        if ($request->ip() === $user->device_rotation_ip || $user->device_rotated_at?->lt(now()->subMinutes(5))) {
+            self::queue($next);
+        }
     }
 
     /** Same physical device whose cookie was lost (stable fingerprint matches). */
@@ -132,6 +226,10 @@ class DeviceGuard
             'device_fp_hash' => self::fingerprintHash($request) ?? $user->device_fp_hash,
             'device_label' => self::label($request),
             'device_bound_at' => now(),
+            'device_next_hash' => null,
+            'device_prev_hash' => null,
+            'device_rotation_ip' => null,
+            'device_rotated_at' => now(),
         ])->save();
     }
 

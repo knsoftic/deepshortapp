@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Security\Activity;
 use App\Security\DeviceGuard;
 use App\Security\FormGuard;
+use App\Support\Phone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -31,42 +32,46 @@ class LoginController extends Controller
         FormGuard::check($request);
 
         $data = $request->validate([
-            'email' => ['required', 'string', 'email', 'max:191'],
+            'whatsapp' => ['required', 'string', 'max:25'],
             'password' => ['required', 'string', 'max:128'],
         ]);
 
-        $email = Str::lower($data['email']);
-        $limits = $this->limits($email, $request->ip());
+        $number = Phone::normalize($data['whatsapp']);
+        if ($number === null) {
+            throw ValidationException::withMessages(['whatsapp' => 'Enter a valid WhatsApp number, for example 0300 1234567.']);
+        }
+
+        $limits = $this->limits($number, $request->ip());
 
         foreach ($limits as [$key, $max]) {
             if (RateLimiter::tooManyAttempts($key, $max)) {
-                Activity::log($request, 'locked', null, $email);
+                Activity::log($request, 'locked', null, $number);
                 $minutes = (int) ceil(RateLimiter::availableIn($key) / 60);
 
                 throw ValidationException::withMessages([
-                    'email' => "Too many attempts. Try again in {$minutes} minute(s).",
+                    'whatsapp' => "Too many attempts. Try again in {$minutes} minute(s).",
                 ]);
             }
         }
 
-        $user = User::where('email', $email)->first();
+        $user = User::where('whatsapp', $number)->first();
 
-        // Always run one hash check so response time does not reveal whether the email exists.
+        // Always run one hash check so response time does not reveal whether the number has an account.
         $valid = Hash::check($data['password'], $user?->password ?? $this->dummyHash());
 
         if ($user === null || ! $valid) {
             foreach ($limits as [$key]) {
                 RateLimiter::hit($key, config('deepshot.login.decay_seconds'));
             }
-            Activity::log($request, 'failed', $user, $email);
+            Activity::log($request, 'failed', $user, $number);
 
-            throw ValidationException::withMessages(['email' => 'Email or password is incorrect.']);
+            throw ValidationException::withMessages(['whatsapp' => 'WhatsApp number or password is incorrect.']);
         }
 
         if (! $user->isActive()) {
             Activity::log($request, 'suspended', $user);
 
-            throw ValidationException::withMessages(['email' => 'This account has been suspended. Contact support.']);
+            throw ValidationException::withMessages(['whatsapp' => 'This account has been suspended. Contact support.']);
         }
 
         if ($user->device_hash === null) {
@@ -121,9 +126,9 @@ class LoginController extends Controller
     }
 
     /** @return list<array{0: string, 1: int}> */
-    private function limits(string $email, ?string $ip): array
+    private function limits(string $number, ?string $ip): array
     {
-        $id = hash('sha256', $email);
+        $id = hash('sha256', $number);
 
         return [
             ["login:{$id}|{$ip}", config('deepshot.login.max_attempts')],

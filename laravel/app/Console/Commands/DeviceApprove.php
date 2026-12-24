@@ -23,7 +23,7 @@ class DeviceApprove extends Command
 
         $request->approve();
 
-        $this->info("{$request->user->email} is now locked to: {$request->device_label}");
+        $this->info("{$request->user->name} is now locked to: {$request->device_label}");
 
         return self::SUCCESS;
     }

@@ -86,7 +86,7 @@
                         <span class="avatar">{{ $user->initials() }}</span>
                         <a class="grow" href="{{ route('admin.users.show', $user) }}">
                             <strong>{{ $user->name }}</strong>
-                            <small>{{ $user->email }}</small>
+                            <small>{{ \App\Support\Phone::display($user->whatsapp) }}</small>
                         </a>
                         <small>{{ $user->created_at->diffForHumans(null, true) }}</small>
                     </li>

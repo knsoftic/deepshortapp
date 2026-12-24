@@ -23,7 +23,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
-        'email',
+        'whatsapp',
         'password',
     ];
 
@@ -37,6 +37,8 @@ class User extends Authenticatable
         'remember_token',
         'device_hash',
         'device_fp_hash',
+        'device_next_hash',
+        'device_prev_hash',
         'session_key',
     ];
 
@@ -48,8 +50,8 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
             'device_bound_at' => 'datetime',
+            'device_rotated_at' => 'datetime',
             'last_login_at' => 'datetime',
             'password_changed_at' => 'datetime',
             'password' => 'hashed',
@@ -88,8 +90,19 @@ class User extends Authenticatable
             'device_fp_hash' => null,
             'device_label' => null,
             'device_bound_at' => null,
+            'device_next_hash' => null,
+            'device_prev_hash' => null,
+            'device_rotation_ip' => null,
+            'device_rotated_at' => null,
             'session_key' => null,
         ])->save();
+    }
+
+    public static function findByWhatsapp(?string $number): ?self
+    {
+        $number = \App\Support\Phone::normalize($number);
+
+        return $number === null ? null : self::where('whatsapp', $number)->first();
     }
 
     public function isAdmin(): bool

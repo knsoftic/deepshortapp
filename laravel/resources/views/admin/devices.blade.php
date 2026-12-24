@@ -24,7 +24,7 @@
                         <span class="avatar">{{ $request->user->initials() }}</span>
                         <a class="grow" href="{{ route('admin.users.show', $request->user) }}">
                             <strong>{{ $request->user->name }}</strong><br>
-                            <small class="muted">{{ $request->user->email }}</small>
+                            <small class="muted">{{ \App\Support\Phone::display($request->user->whatsapp) }}</small>
                         </a>
                     </div>
                     <div class="request-devices">
@@ -32,7 +32,7 @@
                         <div><x-icon name="chevron-right" :size="18" /> New: <strong>{{ $request->device_label }}</strong> <span class="device-id">{{ $shortId($request->device_hash) }}</span> <small>{{ $request->ip_address }} · {{ $request->created_at->diffForHumans() }}</small></div>
                     </div>
                     <div class="row">
-                        <form method="POST" action="{{ route('admin.devices.approve', $request) }}" class="inline-form" data-confirm="Move {{ $request->user->email }} to {{ $request->device_label }}? The old device will be signed out.">
+                        <form method="POST" action="{{ route('admin.devices.approve', $request) }}" class="inline-form" data-confirm="Move {{ $request->user->name }} to {{ $request->device_label }}? The old device will be signed out.">
                             @csrf
                             <button class="btn btn-success btn-sm" type="submit"><x-icon name="check" :size="16" /> Approve</button>
                         </form>
@@ -53,7 +53,7 @@
                 @foreach ($recent as $request)
                     <li>
                         <span class="grow">
-                            <strong>{{ $request->user?->email ?? 'Deleted user' }}</strong>
+                            <strong>{{ $request->user?->name ?? 'Deleted user' }}</strong>
                             <small>{{ $request->device_label }} {{ $shortId($request->device_hash) }} · {{ $request->resolved_at?->diffForHumans() }}</small>
                         </span>
                         <span class="pill {{ $request->status === 'approved' ? 'pill-success' : 'pill-danger' }}">{{ ucfirst($request->status) }}</span>
