@@ -21,6 +21,14 @@
     const uid = () => 'L' + Math.random().toString(36).slice(2, 8);
     const clone = (v) => JSON.parse(JSON.stringify(v));
 
+    // Workspace look: dark by default, light if the admin picked it (remembered on this device)
+    const uiKey = 'ds-editor-ui';
+    try { document.body.classList.toggle('ui-light', localStorage.getItem(uiKey) === 'light'); } catch { /* private mode */ }
+    document.querySelector('[data-ui-toggle]')?.addEventListener('click', () => {
+        const light = document.body.classList.toggle('ui-light');
+        try { localStorage.setItem(uiKey, light ? 'light' : 'dark'); } catch { /* private mode */ }
+    });
+
     /** Small element builder: h('div', {class: 'x', onclick: fn}, child, 'text') */
     function h(tag, attrs = {}, ...children) {
         const el = document.createElement(tag);

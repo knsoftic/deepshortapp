@@ -24,6 +24,11 @@
 
         <span class="ed-spacer"></span>
 
+        <button class="ed-icon-btn" type="button" data-ui-toggle title="Light / dark workspace" aria-label="Switch light or dark workspace">
+            <x-icon name="sun" :size="17" class="ui-when-dark" /><x-icon name="moon" :size="17" class="ui-when-light" />
+        </button>
+        <span class="ed-divider"></span>
+
         <div class="ed-group">
             <button class="ed-icon-btn" type="button" data-undo title="Undo (Ctrl+Z)"><x-icon name="undo" :size="18" /></button>
             <button class="ed-icon-btn" type="button" data-redo title="Redo (Ctrl+Y)"><x-icon name="redo" :size="18" /></button>
@@ -36,6 +41,7 @@
         <button class="ed-icon-btn" type="button" data-history title="Version history — go back to an earlier save"><x-icon name="clock" :size="18" /></button>
         <a class="ed-icon-btn" data-export title="Export this template with its variants (.zip)"><x-icon name="download" :size="18" /></a>
         <button class="ed-icon-btn" type="button" data-help title="Keyboard shortcuts">?</button>
+        <span class="ed-divider"></span>
         <a class="ed-btn" data-user-view target="_blank" rel="noopener" title="Open as a user"><x-icon name="external" :size="16" /> <span>Try it</span></a>
         <button class="ed-btn" type="button" data-publish></button>
         <button class="ed-btn ed-btn-primary" type="button" data-save title="Save (Ctrl+S)"><x-icon name="save" :size="16" /> <span data-save-label>Save</span></button>
