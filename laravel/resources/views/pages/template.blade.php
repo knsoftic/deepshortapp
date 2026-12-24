@@ -2,26 +2,28 @@
 
 @section('title', $root->name)
 
-@push('scripts')<script src="@asset('assets/js/studio.js')" defer></script>@endpush
+@push('scripts')
+    <script src="@asset('assets/js/studio.js')" defer></script>
+    @if ($livePreview)<script src="@asset('assets/js/studio-live.js')" defer></script>@endif
+@endpush
 
 @php
     $config = [
-        'preview' => $livePreview ? route('studio.preview', $active->slug) : null,
         'generate' => route('studio.generate', $active->slug),
         'photo' => route('studio.photo'),
         'remember' => 'ds-studio-'.$root->id,
-    ];
+    ] + ($livePreview ? ['preview' => route('studio.preview', $active->slug)] : []);
 @endphp
 
 @section('content')
     <a class="back-link" href="{{ route('templates', $root->category ? ['category' => $root->category->slug] : []) }}"><x-icon name="arrow-left" :size="18" /> {{ $root->category?->name ?? 'Templates' }}</a>
 
     <div class="studio">
-        {{-- Preview: always a server-rendered image, never the design itself --}}
+        {{-- Picture area: a watermarked sample, then the finished image (always drawn on the server) --}}
         <section class="studio-preview">
             <div class="studio-stage">
-                <img data-preview src="{{ route('templates.thumb', $active) }}?v={{ $active->version() }}" alt="Preview of {{ $active->name }}" draggable="false">
-                <span class="studio-busy" data-busy hidden><span class="spinner"></span></span>
+                <img data-stage src="{{ route('templates.thumb', $active) }}?v={{ $active->version() }}" alt="{{ $active->name }}" draggable="false">
+                @if ($livePreview)<span class="studio-busy" data-busy hidden><span class="spinner"></span></span>@endif
             </div>
             @unless ($livePreview)
                 <p class="studio-sample-note" data-sample-note><x-icon name="image" :size="16" /> Sample picture. Your own image appears after you press Generate.</p>

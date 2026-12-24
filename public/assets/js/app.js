@@ -254,7 +254,7 @@
 
     /* Template previews and samples: no "Save image" menu or long-press (a deterrent only;
        they are watermarked on the server, and the clean image comes only from Generate). */
-    const guarded = (el) => el instanceof HTMLImageElement && (el.matches('[data-preview]') || (el.getAttribute('src') || '').includes('/thumbs/'));
+    const guarded = (el) => el instanceof HTMLImageElement && (el.matches('[data-stage]') || (el.getAttribute('src') || '').includes('/thumbs/'));
     document.addEventListener('contextmenu', (event) => { if (guarded(event.target)) event.preventDefault(); });
     document.addEventListener('dragstart', (event) => { if (guarded(event.target)) event.preventDefault(); });
 

@@ -99,7 +99,17 @@ class PreviewSecurityTest extends TestCase
 
         $user = $this->user();
         $this->actingAs($user)->post("/t/{$template->slug}/preview", ['values' => ['name' => 'x']])->assertNotFound();
-        $this->get("/t/{$template->slug}")->assertOk()->assertSee('Sample picture')->assertDontSee('/t/birthday-card/preview');
+        $page = $this->get("/t/{$template->slug}")->assertOk()->assertSee('Sample picture')->getContent();
+        // Nothing about the preview reaches the user: no address, no script, no spinner
+        foreach (['/t/birthday-card/preview', 'studio-live.js', 'data-busy'] as $part) {
+            $this->assertStringNotContainsString($part, $page);
+        }
+        $this->assertStringNotContainsString('preview', strtolower(file_get_contents(public_path('assets/js/studio.js'))));
+
+        // Switched on: the preview script and address are included
+        Settings::save(['studio.live_preview' => '1']);
+        $this->get("/t/{$template->slug}")->assertSee('studio-live.js')->assertSee('\/t\/birthday-card\/preview', false);
+        Settings::save(['studio.live_preview' => '0']);
 
         // Admins still test their templates with it
         $this->actingAs($this->user('admin'))->post("/t/{$template->slug}/preview", ['values' => ['name' => 'x']])->assertOk();

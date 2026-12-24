@@ -1,7 +1,7 @@
 /* Deep Shot — template page (users)
-   The user only fills inputs. Every preview and the final image are rendered on
-   the server, so the design itself never reaches the browser.
-   1. Setup   2. Remember values   3. Live preview   4. Photos   5. Generate */
+   The user only fills inputs. The final image is rendered on the server, so the design
+   itself never reaches the browser.
+   1. Setup   2. Remember values   3. Changes   4. Photos   5. Generate */
 (() => {
     'use strict';
 
@@ -14,8 +14,7 @@
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
     const $ = (sel, root = document) => root.querySelector(sel);
     const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-    const preview = $('[data-preview]');
-    const busy = $('[data-busy]');
+    const stage = $('[data-stage]');
     const button = $('[data-generate]');
     const formError = $('[data-form-error]');
 
@@ -51,41 +50,12 @@
         });
     } catch { /* ignore */ }
 
-    /* 3. Live preview ------------------------------------------------------------ */
-    let timer = null;
-    let sequence = 0;
-    let objectUrl = null;
-
-    const refresh = async () => {
-        const mine = ++sequence;
-        busy.hidden = false;
-        try {
-            const response = await post(cfg.preview, new FormData(form));
-            if (mine !== sequence) return;
-            if (!response.ok) throw new Error(failText(response.status));
-            const blob = await response.blob();
-            if (mine !== sequence) return;
-            if (objectUrl) URL.revokeObjectURL(objectUrl);
-            objectUrl = URL.createObjectURL(blob);
-            preview.src = objectUrl;
-        } catch (error) {
-            if (mine === sequence) showError(error.message);
-        } finally {
-            if (mine === sequence) busy.hidden = true;
-        }
-    };
-
-    const schedule = (delay = 450) => {
-        clearTimeout(timer);
-        timer = setTimeout(refresh, delay);
-    };
-
+    /* 3. Changes ------------------------------------------------------------------ */
     form.addEventListener('input', (event) => {
         const field = event.target.closest('[data-field]');
         if (field) setFieldError(field, '');
         showError('');
         remember();
-        if (cfg.preview && event.target.name?.startsWith('values[')) schedule();
     });
 
     /* 4. Photos: upload once, keep only a private token -------------------------- */
@@ -119,7 +89,7 @@
                 thumb.replaceChildren(img);
                 label.textContent = 'Change photo';
                 remember();
-                if (cfg.preview) schedule(0);
+                form.dispatchEvent(new CustomEvent('studio:photo'));
             } catch (error) {
                 label.textContent = 'Choose a photo';
                 setFieldError(field, error.message);
@@ -140,7 +110,7 @@
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (!button) return; // locked template: preview only
+        if (!button) return; // locked template: no Generate
         showError('');
         $$('[data-field]', form).forEach((field) => setFieldError(field, ''));
 
@@ -170,10 +140,9 @@
             }
             if (!response.ok) throw new Error(failText(response.status));
 
-            // The finished image takes the place of the sample/preview, and also shows below with Download
-            clearTimeout(timer);
-            sequence++;
-            preview.src = data.image;
+            // The finished image takes the place of the sample, and also shows below with Download
+            form.dispatchEvent(new CustomEvent('studio:generated'));
+            stage.src = data.image;
             $('[data-sample-note]')?.remove();
             const result = $('[data-result]');
             $('[data-result-img]', result).src = data.image;
@@ -188,5 +157,4 @@
         }
     });
 
-    if (cfg.preview) refresh(); // live preview off: the watermarked sample stays until Generate
 })();
