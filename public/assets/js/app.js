@@ -251,4 +251,13 @@
             if (event.target === dialog || event.target.closest('[data-dialog-close]')) dialog.close();
         });
     });
+
+    /* Admin notification form: show the page address box only for "Another page" */
+    $$('[data-link-select]').forEach((select) => {
+        const path = document.querySelector('[data-link-path]');
+        if (!path) return;
+        const sync = () => { path.hidden = select.value !== 'custom'; };
+        select.addEventListener('change', sync);
+        sync();
+    });
 })();

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Services\Push\Notices;
 use App\Http\Controllers\Controller;
 use App\Models\DeviceChangeRequest;
 use App\Security\DeviceGuard;
@@ -44,11 +45,13 @@ class DeviceRequestController extends Controller
             }
             $deviceRequest->approveAsExtra($request->user());
             Activity::log($request, 'device_added', $user);
+            Notices::toUser($user, 'device', 'New device approved', "{$deviceRequest->device_label} can now open your account as well.", route('account', [], false));
 
             return back()->with('status', "{$user->name} can now use {$deviceRequest->device_label} as well.");
         }
 
         $deviceRequest->approve();
+        Notices::toUser($user, 'device', 'Account moved to your new device', "You can now use {$deviceRequest->device_label}. Your old device is signed out.", route('account', [], false));
 
         return back()->with('status', "{$user->name} moved to {$deviceRequest->device_label}.");
     }
@@ -67,6 +70,9 @@ class DeviceRequestController extends Controller
     {
         abort_unless($deviceRequest->status === 'pending', 404);
         $deviceRequest->reject();
+        if ($deviceRequest->user) {
+            Notices::toUser($deviceRequest->user, 'device', 'Device request declined', "{$deviceRequest->device_label} was not added to your account. Message us in chat if this was you.", route('chat', [], false));
+        }
 
         return back()->with('status', 'Request rejected.');
     }

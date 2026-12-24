@@ -9,11 +9,11 @@ class PushSubscription extends Model
 {
     protected $guarded = ['id'];
 
-    protected $hidden = ['endpoint'];
+    protected $hidden = ['endpoint', 'auth_hash'];
 
     protected function casts(): array
     {
-        return ['last_used_at' => 'datetime'];
+        return ['last_used_at' => 'datetime', 'slot_bound_at' => 'datetime', 'slot_id' => 'integer'];
     }
 
     public function user(): BelongsTo

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Services\Push\Notices;
 use App\Http\Controllers\Controller;
 use App\Models\ChatMessage;
 use App\Models\User;
@@ -52,6 +53,8 @@ class ChatController extends Controller
     {
         $message = ChatMessage::create(['user_id' => $user->id, 'from_admin' => true, 'admin_id' => $request->user()->id]
             + ChatFiles::fromRequest($request, $user->id, 2000));
+
+        Notices::toUser($user, 'chat', (Settings::get('brand.name') ?: 'Deep Shot').' support', $message->preview(), route('chat', [], false));
 
         return response()->json(['message' => $message->load('admin')->toChat(true)], 201);
     }

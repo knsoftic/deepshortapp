@@ -14,6 +14,7 @@ abstract class TestCase extends BaseTestCase
 
         // Each test starts with a fresh database, so drop values remembered from the last one
         Settings::flush();
+        \App\Services\Push\WebPush::forget();
         Admins::forget();
     }
 }

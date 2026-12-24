@@ -74,8 +74,8 @@ class ChatAndAlertsTest extends TestCase
     public function test_push_wake_is_signed_with_the_site_key(): void
     {
         $admin = $this->user('admin');
-        $sub = PushSubscription::create(['user_id' => $admin->id, 'endpoint' => 'https://push.example.com/send/abc', 'endpoint_hash' => hash('sha256', 'https://push.example.com/send/abc')]);
-        Http::fake(['push.example.com/*' => Http::response('', 201)]);
+        $sub = PushSubscription::create(['user_id' => $admin->id, 'endpoint' => 'https://fcm.googleapis.com/fcm/send/abc', 'endpoint_hash' => hash('sha256', 'https://fcm.googleapis.com/fcm/send/abc')]);
+        Http::fake(['fcm.googleapis.com/*' => Http::response('', 201)]);
 
         $this->assertTrue(WebPush::wake($sub));
 
@@ -93,7 +93,7 @@ class ChatAndAlertsTest extends TestCase
             $public = openssl_pkey_get_details(openssl_pkey_get_private($pem))['key'];
 
             return $m[2] === WebPush::publicKey()
-                && $claims['aud'] === 'https://push.example.com'
+                && $claims['aud'] === 'https://fcm.googleapis.com'
                 && $request->header('TTL')[0] === '86400'
                 && openssl_verify($head.'.'.$body, $der, $public, OPENSSL_ALGO_SHA256) === 1;
         });
@@ -101,8 +101,8 @@ class ChatAndAlertsTest extends TestCase
 
     public function test_a_gone_subscription_is_removed(): void
     {
-        $sub = PushSubscription::create(['user_id' => $this->user('admin')->id, 'endpoint' => 'https://push.example.com/send/old', 'endpoint_hash' => hash('sha256', 'https://push.example.com/send/old')]);
-        Http::fake(['push.example.com/*' => Http::response('', 410)]);
+        $sub = PushSubscription::create(['user_id' => $this->user('admin')->id, 'endpoint' => 'https://fcm.googleapis.com/fcm/send/old', 'endpoint_hash' => hash('sha256', 'https://fcm.googleapis.com/fcm/send/old')]);
+        Http::fake(['fcm.googleapis.com/*' => Http::response('', 410)]);
 
         $this->assertFalse(WebPush::wake($sub));
         $this->assertModelMissing($sub);
@@ -111,18 +111,22 @@ class ChatAndAlertsTest extends TestCase
     public function test_the_phone_fetches_only_alerts_it_has_not_shown(): void
     {
         $admin = $this->user('admin');
-        $endpoint = 'https://push.example.com/send/xyz';
+        $endpoint = 'https://fcm.googleapis.com/fcm/send/xyz';
+        $phone = ['endpoint' => $endpoint, 'auth' => 'aaaaaaaaaaaaaaaaaaaaaa'];
         Http::fake();
 
-        $this->actingAs($admin)->postJson('/admin/notifications/subscribe', ['endpoint' => $endpoint])->assertOk();
+        $this->actingAs($admin)->postJson('/notifications/subscribe', $phone)->assertOk();
         AdminAlert::create(['type' => 'payment', 'title' => 'Payment to approve', 'body' => 'Rs 899', 'url' => '/admin/payments']);
 
-        $this->actingAs($admin)->getJson('/admin/notifications/pending?endpoint='.urlencode($endpoint))
-            ->assertJsonCount(1, 'alerts')->assertJsonPath('alerts.0.title', 'Payment to approve');
-        $this->actingAs($admin)->getJson('/admin/notifications/pending?endpoint='.urlencode($endpoint))
-            ->assertJsonCount(0, 'alerts');
+        $this->postJson('/push/pending', $phone)->assertJsonCount(1, 'items')->assertJsonPath('items.0.title', 'Payment to approve');
+        // A second wake shows the same one again quietly instead of an empty notification
+        $this->postJson('/push/pending', $phone)->assertJsonCount(1, 'items')->assertJsonPath('items.0.again', true);
 
-        // Not for normal users
+        // A normal user's phone never gets admin alerts
+        $other = ['endpoint' => 'https://fcm.googleapis.com/fcm/send/user', 'auth' => 'bbbbbbbbbbbbbbbbbbbbbb'];
+        $this->actingAs($this->user())->postJson('/notifications/subscribe', $other)->assertOk();
+        AdminAlert::create(['type' => 'payment', 'title' => 'Another payment', 'body' => 'Rs 899', 'url' => '/admin/payments']);
+        $this->postJson('/push/pending', $other)->assertJsonCount(0, 'items');
         $this->actingAs($this->user())->getJson('/admin/notifications/pending?endpoint='.urlencode($endpoint))->assertNotFound();
     }
 }

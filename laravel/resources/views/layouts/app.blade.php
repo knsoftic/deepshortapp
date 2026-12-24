@@ -6,6 +6,7 @@
     $user = auth()->user();
     $inAdmin = request()->routeIs('admin.*');
     $brand = $site['brand.name'] ?? 'Deep Shot';
+    $unreadNotices = $inAdmin ? false : \App\Models\UserNotice::for($user)->where('id', '>', (int) $user->notice_seen_id)->exists();
 
     $nav = $inAdmin ? [
         ['route' => 'admin.dashboard', 'match' => 'admin.dashboard', 'label' => 'Dashboard', 'icon' => 'home'],
@@ -18,6 +19,7 @@
         ['route' => 'admin.payments.index', 'match' => 'admin.payments.*|admin.payment-settings.*', 'label' => 'Payments', 'icon' => 'wallet', 'badge' => $pendingPaymentCount ?? 0],
         ['route' => 'admin.chat.index', 'match' => 'admin.chat.*', 'label' => 'Chat', 'icon' => 'chat', 'badge' => $unreadChatCount ?? 0],
         ['route' => 'admin.devices.index', 'match' => 'admin.devices.*', 'label' => 'Device requests', 'icon' => 'phone', 'badge' => $pendingDeviceCount ?? 0],
+        ['route' => 'admin.notifications', 'match' => 'admin.notifications', 'label' => 'Notifications', 'icon' => 'bell'],
         ['route' => 'admin.settings.index', 'match' => 'admin.settings.*', 'label' => 'Site settings', 'icon' => 'settings'],
     ] : [
         ['route' => 'home', 'match' => 'home', 'label' => 'Home', 'icon' => 'home'],
@@ -95,6 +97,11 @@
             </a>
             <h1 class="topbar-title">@if (request()->routeIs('home', 'admin.dashboard'))<x-wordmark :name="$brand" />@else @yield('title') @endif</h1>
             @yield('topbar-actions')
+            @unless ($inAdmin)
+                <a class="icon-btn topbar-bell" href="{{ route('notifications') }}" aria-label="Notifications{{ $unreadNotices ? ' (new)' : '' }}">
+                    <x-icon name="bell" />@if ($unreadNotices)<span class="bell-dot" aria-hidden="true"></span>@endif
+                </a>
+            @endunless
 
             <div class="menu" data-menu>
                 <button type="button" class="icon-btn" data-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="More options">
@@ -115,7 +122,7 @@
                             <a role="menuitem" href="{{ route('admin.ai-settings.edit') }}"><x-icon name="wand" :size="18" /> AI settings</a>
                             <a role="menuitem" href="{{ route('admin.admins') }}"><x-icon name="shield" :size="18" /> Admins</a>
                             <a role="menuitem" href="{{ route('admin.chat.index') }}"><x-icon name="chat" :size="18" /> Chat</a>
-                            <a role="menuitem" href="{{ route('admin.notifications') }}"><x-icon name="bell" :size="18" /> Phone notifications</a>
+                            <a role="menuitem" href="{{ route('admin.notifications') }}"><x-icon name="bell" :size="18" /> Notifications</a>
                             <a role="menuitem" href="{{ route('admin.payments.index') }}"><x-icon name="wallet" :size="18" /> Payments</a>
                             <a role="menuitem" href="{{ route('admin.plans.index') }}"><x-icon name="crown" :size="18" /> Plans</a>
                             <a role="menuitem" href="{{ route('admin.assets.index') }}"><x-icon name="image" :size="18" /> Assets</a>
@@ -125,6 +132,7 @@
                             <a role="menuitem" href="{{ route('admin.dashboard') }}"><x-icon name="shield" :size="18" /> Admin panel</a>
                         @endif
                     @endif
+                    <a role="menuitem" href="{{ route('notifications') }}"><x-icon name="bell" :size="18" /> Notifications</a>
                     <a role="menuitem" href="{{ route('account') }}"><x-icon name="user" :size="18" /> Account settings</a>
                     <a role="menuitem" href="{{ route('plans') }}"><x-icon name="crown" :size="18" /> Plans</a>
                     <button type="button" role="menuitem" data-install hidden><x-icon name="download" :size="18" /> Install app</button>
@@ -164,4 +172,6 @@
 </div>
 
 @include('partials.ios-install')
+@include('partials.push-prompt', ['auto' => ! request()->routeIs('studio.*', 'notifications', 'admin.notifications')])
+@push('scripts')<script src="@asset('assets/js/push.js')" defer></script>@endpush
 @endsection

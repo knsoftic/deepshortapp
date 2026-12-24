@@ -23,6 +23,7 @@ use App\Http\Controllers\Dashboard\AccountController;
 use App\Http\Controllers\Dashboard\PageController;
 use App\Http\Controllers\Payments\CheckoutController;
 use App\Http\Controllers\Payments\GatewayCallbackController;
+use App\Http\Controllers\NotificationController as UserNotificationController;
 use App\Http\Controllers\Studio\DesignController;
 use App\Http\Controllers\Studio\TemplateController;
 use Illuminate\Support\Facades\Route;
@@ -89,6 +90,10 @@ Route::middleware(['auth', 'device.session'])->group(function () {
     Route::get('/chat/messages', [ChatController::class, 'messages'])->middleware('throttle:40,1')->name('chat.messages');
     Route::post('/chat', [ChatController::class, 'store'])->middleware('throttle:15,1')->name('chat.store');
     Route::get('/chat/files/{message}', [ChatController::class, 'file'])->middleware('throttle:240,1')->name('chat.file');
+
+    // Notifications: the in-app list and turning them on for this phone
+    Route::get('/notifications', [UserNotificationController::class, 'index'])->name('notifications');
+    Route::post('/notifications/subscribe', [UserNotificationController::class, 'subscribe'])->middleware('throttle:10,1')->name('notifications.subscribe');
 
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });
@@ -169,7 +174,7 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
     Route::controller(NotificationController::class)->group(function () {
         Route::get('/notifications', 'index')->name('notifications');
         Route::get('/notifications/pending', 'pending')->middleware('throttle:60,1')->name('notifications.pending');
-        Route::post('/notifications/subscribe', 'subscribe')->middleware('throttle:10,1')->name('notifications.subscribe');
+        Route::post('/notifications/send', 'send')->middleware('throttle:6,1')->name('notifications.send');
         Route::post('/notifications/test', 'test')->middleware('throttle:5,1')->name('notifications.test');
         Route::delete('/notifications/{subscription}', 'unsubscribe')->name('notifications.unsubscribe');
     });
@@ -219,5 +224,8 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
 | Payment gateway callback (server to server; checked by IP and signature)
 |--------------------------------------------------------------------------
 */
+
+// The phone asks what to show after a push (proves itself with its subscription secret)
+Route::post('/push/pending', [UserNotificationController::class, 'pending'])->middleware('throttle:60,1')->name('push.pending');
 
 Route::post('/payments/haoxpay/notify', GatewayCallbackController::class)->middleware('throttle:120,1')->name('payments.notify');

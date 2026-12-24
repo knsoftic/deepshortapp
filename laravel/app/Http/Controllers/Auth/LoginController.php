@@ -116,6 +116,8 @@ class LoginController extends Controller
             Activity::log($request, 'logout', $user);
             $slot = DeviceGuard::slot($user, $request);
             $slot?->forceFill(['session_key' => null])->save();
+            // No more notifications for this account on this device until it signs in again
+            \App\Models\PushSubscription::where('user_id', $user->id)->where('slot_id', $slot instanceof \App\Models\UserDevice ? $slot->id : 0)->delete();
         }
 
         Auth::guard('web')->logout();

@@ -1183,3 +1183,18 @@ a.chip { color: var(--text); }
 .chat-viewer img { display: block; max-width: 96vw; max-height: 92vh; object-fit: contain; border-radius: 14px; }
 .chat-viewer-close { position: absolute; top: 8px; right: 8px; background: rgb(0 0 0 / 55%); color: #fff; }
 .chat-clear { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Notifications: bell, list, permission popup */
+.topbar-bell { position: relative; }
+.bell-dot { position: absolute; top: 8px; right: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px var(--surface); }
+.notice-list li.is-new { background: var(--primary-soft); }
+.notice-list li > a small { display: block; }
+.notice-icon { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: var(--surface-2); color: var(--primary); }
+.notice-icon.kind-promo { background: var(--primary-soft); }
+.notice-icon.kind-payment { color: #0f9d58; }
+.notice-icon.kind-plan { color: #e8a200; }
+.push-sheet { text-align: center; }
+.push-sheet .steps { text-align: left; }
+.push-sheet-icon { display: grid; place-items: center; width: 60px; height: 60px; margin: 4px auto 0; border-radius: 50%; background: var(--primary-soft); color: var(--primary); animation: bell-ring 1.6s ease 0.4s 2; }
+@keyframes bell-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .push-sheet-icon { animation: none; } }

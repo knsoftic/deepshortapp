@@ -31,6 +31,11 @@ class Payments
                 'reviewed_at' => $reviewer ? now() : null,
             ]);
 
+            if ($locked->user) {
+                \App\Services\Push\Notices::toUser($locked->user, 'payment', 'Payment approved',
+                    $subscription ? "{$locked->plan_name} plan is active until {$subscription->ends_at->format('d M Y')}. Enjoy!" : 'Thank you, your payment was received.', route('account', [], false));
+            }
+
             if ($reviewer === null) {
                 \App\Services\Push\AdminAlerts::send('payment', 'Paid: Rs '.number_format($locked->amount), ($locked->user?->name ?? 'User').' · '.$locked->plan_name.' · '.$locked->channelLabel(), route('admin.payments.show', $locked, false));
             }
@@ -54,6 +59,11 @@ class Payments
                 'reviewed_by' => $reviewer?->id,
                 'reviewed_at' => $reviewer ? now() : null,
             ]);
+
+            if ($reviewer !== null && $locked->user) {
+                \App\Services\Push\Notices::toUser($locked->user, 'payment', 'Payment not approved',
+                    $note ?: 'Please check your payment details and try again, or message us in chat.', route('payments.show', $locked, false));
+            }
 
             return true;
         });

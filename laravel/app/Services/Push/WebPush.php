@@ -3,6 +3,9 @@
 namespace App\Services\Push;
 
 use App\Models\PushSubscription;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -16,10 +19,70 @@ use Throwable;
  */
 class WebPush
 {
+    private static ?array $keys = null;
+
+    /** Forget the keys kept in memory (tests start with an empty database). */
+    public static function forget(): void
+    {
+        self::$keys = null;
+    }
+
     /** Public key for the browser (base64url of the uncompressed P-256 point). */
     public static function publicKey(): string
     {
         return self::keys()['public'];
+    }
+
+    /**
+     * Only the real push services of Chrome/Android, Safari/iPhone, Firefox and Edge.
+     * Anything else is refused, so nobody can make our server send requests to other places.
+     */
+    public static function allowedEndpoint(string $url): bool
+    {
+        $parts = parse_url($url);
+        $host = strtolower($parts['host'] ?? '');
+
+        return ($parts['scheme'] ?? '') === 'https'
+            && ! isset($parts['user']) && ! isset($parts['pass']) && ! isset($parts['port'])
+            && preg_match('/^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/', $host) === 1;
+    }
+
+    /** Wakes many browsers at once (in parallel). Returns how many the push services accepted. */
+    public static function wakeMany(Collection $subscriptions): int
+    {
+        $valid = $subscriptions->filter(fn (PushSubscription $s) => self::allowedEndpoint($s->endpoint));
+        $subscriptions->reject(fn (PushSubscription $s) => self::allowedEndpoint($s->endpoint))->each->delete();
+        if ($valid->isEmpty()) {
+            return 0;
+        }
+
+        $tokens = [];
+        $responses = Http::pool(function (Pool $pool) use ($valid, &$tokens) {
+            foreach ($valid as $subscription) {
+                $origin = 'https://'.parse_url($subscription->endpoint, PHP_URL_HOST);
+                $tokens[$origin] ??= self::jwt($origin);
+                $pool->as((string) $subscription->id)->timeout(8)->withHeaders([
+                    'Authorization' => 'vapid t='.$tokens[$origin].', k='.self::publicKey(),
+                    'TTL' => '86400',
+                    'Urgency' => 'high',
+                ])->withBody('', 'application/octet-stream')->post($subscription->endpoint);
+            }
+        });
+
+        $woken = 0;
+        foreach ($valid as $subscription) {
+            $response = $responses[(string) $subscription->id] ?? null;
+            if (! $response instanceof Response) {
+                continue; // network hiccup: keep the subscription
+            }
+            if (in_array($response->status(), [404, 410], true)) {
+                $subscription->delete(); // the browser unsubscribed or the app was removed
+            } elseif ($response->successful()) {
+                $woken++;
+            }
+        }
+
+        return $woken;
     }
 
     /** Wakes one browser. Returns false when the subscription is gone (and removes it). */
@@ -27,7 +90,7 @@ class WebPush
     {
         $endpoint = $subscription->endpoint;
         $parts = parse_url($endpoint);
-        if (($parts['scheme'] ?? '') !== 'https' || empty($parts['host'])) {
+        if (! self::allowedEndpoint($endpoint)) {
             $subscription->delete();
 
             return false;
@@ -86,10 +149,10 @@ class WebPush
     /** Made once per site and kept in settings (private key encrypted with the app key). */
     private static function keys(): array
     {
-        static $keys = null;
-        if ($keys !== null) {
-            return $keys;
+        if (self::$keys !== null) {
+            return self::$keys;
         }
+        $keys = &self::$keys;
 
         $stored = DB::table('settings')->whereIn('key', ['push.public', 'push.private'])->pluck('value', 'key');
         if (isset($stored['push.public'], $stored['push.private'])) {
@@ -111,7 +174,9 @@ class WebPush
         $now = now();
         DB::table('settings')->updateOrInsert(['key' => 'push.public'], ['value' => $public, 'updated_at' => $now, 'created_at' => $now]);
         DB::table('settings')->updateOrInsert(['key' => 'push.private'], ['value' => Crypt::encryptString($pem), 'updated_at' => $now, 'created_at' => $now]);
-        PushSubscription::query()->delete(); // old subscriptions used the old key
+        if (isset($stored['push.public'])) {
+            PushSubscription::query()->delete(); // keys replaced: old subscriptions used the old key
+        }
 
         return $keys = ['public' => $public, 'private' => $pem];
     }
