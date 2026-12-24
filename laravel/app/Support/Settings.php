@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
+
+/**
+ * Site texts and options the admin can change from Admin → Site settings.
+ * Every key has a default here, so the site works before anything is saved.
+ */
+class Settings
+{
+    public const THEMES = [
+        'violet' => ['label' => 'Royal Violet', 'colors' => ['#7c3aed', '#4f46e5', '#2563eb']],
+        'ocean' => ['label' => 'Ocean Blue', 'colors' => ['#0891b2', '#0284c7', '#2563eb']],
+        'sunset' => ['label' => 'Sunset', 'colors' => ['#e11d48', '#f43f5e', '#f97316']],
+        'emerald' => ['label' => 'Emerald', 'colors' => ['#047857', '#059669', '#0d9488']],
+    ];
+
+    /** group => [key => [label, type, default, help]] */
+    public const FIELDS = [
+        'Branding' => [
+            'brand.name' => ['App name', 'text', 'Deep Shot', 'Shown in the sidebar, page titles and on the login page.'],
+            'brand.tagline' => ['Tagline', 'text', 'Create stunning images in seconds', 'Short line under the name on the login page.'],
+        ],
+        'Theme' => [
+            'theme.default' => ['Default theme', 'theme', 'violet', 'Used for new users and on the login pages.'],
+            'theme.user_choice' => ['Let users pick their own theme', 'toggle', '1', 'Adds a theme picker on the Account page.'],
+        ],
+        'Announcement bar' => [
+            'banner.enabled' => ['Show announcement', 'toggle', '0', 'A message at the top of every user page.'],
+            'banner.text' => ['Announcement text', 'text', '', 'Example: New Eid templates are live!'],
+            'banner.tone' => ['Colour', 'select:info=Blue,success=Green,warning=Amber', 'info', ''],
+        ],
+        'Login & sign up' => [
+            'auth.login_title' => ['Login heading', 'text', 'Welcome back', ''],
+            'auth.login_subtitle' => ['Login sub-heading', 'text', 'Sign in to continue', ''],
+            'auth.register_title' => ['Sign up heading', 'text', 'Create your account', ''],
+            'auth.register_subtitle' => ['Sign up sub-heading', 'text', 'Your account will be locked to this device for safety.', ''],
+        ],
+        'Home page' => [
+            'home.eyebrow' => ['Greeting', 'text', 'Welcome back', 'Small line above the user\'s name.'],
+            'home.text' => ['Intro text', 'textarea', 'Pick a template, add your details and download a ready image.', ''],
+            'home.button' => ['Button label', 'text', 'Start creating', ''],
+            'home.categories_title' => ['Categories heading', 'text', 'Categories', ''],
+            'home.templates_title' => ['Templates heading', 'text', 'New templates', ''],
+            'home.designs_title' => ['Recent designs heading', 'text', 'Your recent designs', ''],
+            'home.no_plan' => ['No-plan strip', 'text', 'No active plan. Subscribe to download HD images without a watermark.', ''],
+        ],
+        'Templates & studio' => [
+            'templates.note' => ['Templates page note', 'text', 'Designs are rendered on our server, so you always get a clean HD image.', ''],
+            'templates.empty' => ['When no templates', 'text', 'No templates here yet. New designs are added regularly.', ''],
+            'studio.free_note' => ['Free plan note', 'text', 'Free plan images have a watermark. Subscribe to remove it.', 'Shown on the template page.'],
+            'studio.generate' => ['Generate button', 'text', 'Generate image', ''],
+            'designs.empty_title' => ['My Designs — empty heading', 'text', 'No designs yet', ''],
+            'designs.empty_text' => ['My Designs — empty text', 'text', 'Images you create will appear here, ready to download again.', ''],
+        ],
+        'Plans & payment' => [
+            'plans.intro' => ['Plans intro', 'textarea', 'Choose a plan to unlock HD downloads without a watermark.', ''],
+            'plans.weekly_price' => ['Weekly price', 'text', 'Rs 299', ''],
+            'plans.monthly_price' => ['Monthly price', 'text', 'Rs 899', ''],
+            'plans.features' => ['Plan features', 'textarea', "Unlimited HD downloads\nNo watermark\nAll premium templates\nDesigns saved in your account", 'One feature per line.'],
+            'plans.button' => ['Plan button label', 'text', 'Contact to subscribe', ''],
+            'plans.payment_note' => ['How to pay', 'textarea', 'Send your payment and account email to our support. Your plan is activated as soon as the payment is confirmed.', ''],
+            'support.contact' => ['Support contact', 'text', '', 'WhatsApp number or email, shown on the Plans page.'],
+        ],
+    ];
+
+    /** @var array<string, string>|null */
+    private static ?array $loaded = null;
+
+    /** @return array<string, string> */
+    public static function all(): array
+    {
+        if (self::$loaded !== null) {
+            return self::$loaded;
+        }
+
+        $values = [];
+        try {
+            $values = Cache::rememberForever('ds_settings', fn () => Schema::hasTable('settings')
+                ? DB::table('settings')->pluck('value', 'key')->all()
+                : []);
+        } catch (Throwable) {
+            // Database not ready (fresh install): defaults only
+        }
+
+        $all = [];
+        foreach (self::FIELDS as $fields) {
+            foreach ($fields as $key => [, , $default]) {
+                $all[$key] = array_key_exists($key, $values) ? (string) $values[$key] : $default;
+            }
+        }
+
+        return self::$loaded = $all;
+    }
+
+    public static function get(string $key): string
+    {
+        return self::all()[$key] ?? '';
+    }
+
+    public static function enabled(string $key): bool
+    {
+        return self::get($key) === '1';
+    }
+
+    /** @param array<string, string> $values */
+    public static function save(array $values): void
+    {
+        $now = now();
+        foreach ($values as $key => $value) {
+            DB::table('settings')->updateOrInsert(['key' => $key], ['value' => $value, 'updated_at' => $now, 'created_at' => $now]);
+        }
+
+        Cache::forget('ds_settings');
+        self::$loaded = null;
+    }
+
+    /** Lines of a multi-line setting, empty lines removed. */
+    public static function lines(string $key): array
+    {
+        return array_values(array_filter(array_map('trim', explode("\n", self::get($key)))));
+    }
+
+    public static function themeFor(?\App\Models\User $user): string
+    {
+        $theme = $user && self::enabled('theme.user_choice') && isset(self::THEMES[$user->theme ?? '']) ? $user->theme : self::get('theme.default');
+
+        return isset(self::THEMES[$theme]) ? $theme : 'violet';
+    }
+}

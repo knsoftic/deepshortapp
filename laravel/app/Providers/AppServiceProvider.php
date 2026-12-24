@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\DeviceChangeRequest;
+use App\Support\Settings;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -22,5 +26,21 @@ class AppServiceProvider extends ServiceProvider
     {
         // @asset('assets/css/app.css') -> URL with ?v=<file time>, so browsers pick up new versions.
         Blade::directive('asset', fn (string $path) => "<?php echo e(asset({$path}).'?v='.@filemtime(public_path({$path}))); ?>");
+
+        Paginator::defaultView('partials.pagination');
+        Paginator::defaultSimpleView('partials.pagination');
+
+        // Site texts ($site), the active colour theme ($skin) and the admin badge count, for every layout
+        View::composer(['layouts.base', 'layouts.app', 'layouts.auth', 'pages.*', 'auth.*', 'errors.*'], function ($view) {
+            $user = auth()->user();
+
+            $view->with('site', Settings::all());
+            $view->with('skin', Settings::themeFor($user));
+
+            if ($user?->isAdmin() && request()->routeIs('admin.*')) {
+                static $pending = null;
+                $view->with('pendingDeviceCount', $pending ??= DeviceChangeRequest::where('status', 'pending')->count());
+            }
+        });
     }
 }

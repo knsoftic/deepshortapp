@@ -29,6 +29,30 @@
     @case('arrow-left')<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>@break
     @case('share')<path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>@break
     @case('x')<path d="M18 6 6 18M6 6l12 12"/>@break
+    @case('search')<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>@break
+    @case('edit')<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>@break
+    @case('trash')<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>@break
+    @case('copy')<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>@break
+    @case('upload')<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/>@break
+    @case('layers')<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>@break
+    @case('type')<path d="M5 6V4h14v2"/><path d="M12 4v16"/><path d="M9 20h6"/>@break
+    @case('square')<rect x="4" y="4" width="16" height="16" rx="3"/>@break
+    @case('circle')<circle cx="12" cy="12" r="8"/>@break
+    @case('video')<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>@break
+    @case('undo')<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>@break
+    @case('redo')<path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>@break
+    @case('zoom-in')<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>@break
+    @case('zoom-out')<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>@break
+    @case('save')<path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M8 3v5h7"/><rect x="7" y="13" width="10" height="8"/>@break
+    @case('external')<path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>@break
+    @case('chevron-down')<path d="m6 9 6 6 6-6"/>@break
+    @case('chevron-right')<path d="m9 6 6 6-6 6"/>@break
+    @case('globe')<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>@break
+    @case('font')<path d="M4 20 10 4h1l6 16"/><path d="M6.5 14h8"/><path d="M17 20h4"/>@break
+    @case('palette')<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.5 0-1-.8-1.4-.8-2.3 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/>@break
+    @case('wand')<path d="m15 4 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z"/><path d="M4 20 14 10"/>@break
+    @case('ban')<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>@break
+    @case('refresh')<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/>@break
     @default<circle cx="12" cy="12" r="9"/>
 @endswitch
 </svg>

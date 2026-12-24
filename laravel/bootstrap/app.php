@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AssignDeviceToken;
+use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureDeviceSession;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
@@ -21,6 +22,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'device.session' => EnsureDeviceSession::class,
+            'admin' => EnsureAdmin::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

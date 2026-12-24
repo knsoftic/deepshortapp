@@ -42,7 +42,9 @@ class SecurityHeaders
         }
 
         // Signed-in pages must never be stored by the browser, proxies or the service worker.
-        if ($request->user() !== null || $request->hasSession() && $request->session()->has('ds_key')) {
+        // Private images (thumbnails, own designs) may opt in to the browser's private cache.
+        $cacheable = $request->attributes->get('ds_cacheable') === true;
+        if (! $cacheable && ($request->user() !== null || $request->hasSession() && $request->session()->has('ds_key'))) {
             $headers->set('Cache-Control', 'no-store, private, max-age=0');
             $headers->set('Pragma', 'no-cache');
         }

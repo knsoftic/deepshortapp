@@ -22,4 +22,23 @@ class DeviceChangeRequest extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    /** Move the account to the requested device. The old device is signed out on its next request. */
+    public function approve(): void
+    {
+        $this->user->forceFill([
+            'device_hash' => $this->device_hash,
+            'device_fp_hash' => $this->device_fp_hash,
+            'device_label' => $this->device_label,
+            'device_bound_at' => now(),
+            'session_key' => null,
+        ])->save();
+
+        $this->update(['status' => 'approved', 'resolved_at' => now()]);
+    }
+
+    public function reject(): void
+    {
+        $this->update(['status' => 'rejected', 'resolved_at' => now()]);
+    }
 }

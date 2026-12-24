@@ -21,13 +21,7 @@ class DeviceReset extends Command
             return self::FAILURE;
         }
 
-        $user->forceFill([
-            'device_hash' => null,
-            'device_fp_hash' => null,
-            'device_label' => null,
-            'device_bound_at' => null,
-            'session_key' => null,
-        ])->save();
+        $user->resetDevice();
 
         $this->info("Device lock cleared for {$user->email}. The next login will bind a new device.");
 

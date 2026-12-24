@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Http\Controllers\Studio;
+
+use App\Http\Controllers\Controller;
+use App\Models\Category;
+use App\Models\Template;
+use App\Models\User;
+use App\Rendering\TemplateFields;
+use App\Rendering\TemplateImages;
+use App\Rendering\TemplateRenderer;
+use App\Services\PhotoUploads;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+
+/**
+ * Users browse live templates, fill in the fields and get a finished image.
+ * Users never receive the layer data — only field names and rendered pixels.
+ */
+class TemplateController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $categories = Category::active()->get();
+        $current = $categories->firstWhere('slug', $request->query('category'));
+        $search = trim((string) $request->query('q', ''));
+
+        $templates = self::liveMain()
+            ->with('category')
+            ->withCount(['variants' => fn ($q) => $q->published()])
+            ->when($current, fn ($q) => $q->where('category_id', $current->id))
+            ->when($search !== '', fn ($q) => $q->where('name', 'like', '%'.addcslashes($search, '%_').'%'))
+            ->orderBy('sort')
+            ->latest('updated_at')
+            ->paginate(24)
+            ->withQueryString();
+
+        return view('pages.templates', compact('categories', 'current', 'templates', 'search'));
+    }
+
+    public function show(Request $request, string $slug): View
+    {
+        $root = $this->liveRoot($slug, $request->user());
+        $family = collect([$root])->merge($root->variants()->when(! $request->user()->isAdmin(), fn ($q) => $q->published())->get());
+        $active = $family->firstWhere('slug', $request->query('v')) ?? $root;
+        $entitled = self::entitled($request->user());
+
+        return view('pages.template', [
+            'root' => $root,
+            'active' => $active,
+            'family' => $family,
+            'entitled' => $entitled,
+            'inputs' => $active->inputs(),
+            // Bigger exports are for subscribers; free users get 1x with a watermark
+            'scales' => $entitled ? TemplateRenderer::scalesFor($active->design()) : [1],
+        ]);
+    }
+
+    /** Live preview while typing (scaled down; watermarked on the free plan). */
+    public function preview(Request $request, string $slug, TemplateRenderer $renderer): Response
+    {
+        $template = $this->liveTemplate($slug, $request->user());
+        [$values, $photos] = $this->inputs($request, $template, false);
+
+        $image = $renderer->render($template->design(), $values, $photos, [
+            'placeholders' => true,
+            'watermark' => ! self::entitled($request->user()),
+        ]);
+
+        return response($renderer->encode($renderer->scaleTo($image, 720), 'jpg'), 200, ['Content-Type' => 'image/jpeg']);
+    }
+
+    /** Final full-size image, saved to My Designs. */
+    public function generate(Request $request, string $slug, TemplateRenderer $renderer): JsonResponse
+    {
+        $template = $this->liveTemplate($slug, $request->user());
+        $format = $request->input('format') === 'jpg' ? 'jpg' : 'png';
+        [$values, $photos, $raw] = $this->inputs($request, $template, true);
+        $watermark = ! self::entitled($request->user());
+        $scale = (int) $request->input('scale', 1);
+        $scale = ! $watermark && in_array($scale, TemplateRenderer::scalesFor($template->design()), true) ? $scale : 1;
+
+        @set_time_limit(120);
+        $image = $renderer->render($template->design(), $values, $photos, ['watermark' => $watermark, 'scale' => $scale]);
+        $path = "designs/{$request->user()->id}/".Str::random(40).".{$format}";
+        Storage::disk('local')->put($path, $renderer->encode($image, $format));
+
+        $design = $request->user()->designs()->create([
+            'template_id' => $template->id,
+            'title' => $template->root()->name.($template->parent_id ? ' · '.$template->name : ''),
+            'values' => $raw,
+            'path' => $path,
+            'width' => imagesx($image),
+            'height' => imagesy($image),
+            'watermarked' => $watermark,
+        ]);
+
+        return response()->json([
+            'image' => route('designs.image', $design),
+            'download' => route('designs.download', $design),
+            'watermarked' => $watermark,
+        ]);
+    }
+
+    public function photo(Request $request): JsonResponse
+    {
+        $request->validate(['photo' => ['required', 'file', 'max:12288']]);
+
+        return response()->json(['token' => PhotoUploads::store($request->user(), $request->file('photo'))]);
+    }
+
+    /** Thumbnail of a live template. */
+    public function thumb(Request $request, Template $template, TemplateImages $images): BinaryFileResponse
+    {
+        abort_unless($request->user()->isAdmin() || ($template->isPublished() && $template->root()->isPublished()), 404);
+        $request->attributes->set('ds_cacheable', true);
+
+        return response()->file($images->thumbnail($template), [
+            'Content-Type' => 'image/png',
+            'Cache-Control' => 'private, max-age=31536000, immutable',
+        ]);
+    }
+
+    public static function entitled(User $user): bool
+    {
+        return $user->isAdmin() || $user->activeSubscription() !== null;
+    }
+
+    public static function liveMain()
+    {
+        return Template::main()->published()->where(fn ($q) => $q->whereNull('category_id')->orWhereHas('category', fn ($c) => $c->where('is_active', true)));
+    }
+
+    /** Main template by slug; admins may also open drafts to test them. */
+    private function liveRoot(string $slug, User $user): Template
+    {
+        $template = Template::main()->where('slug', $slug)->firstOrFail();
+        abort_unless($template->isPublished() || $user->isAdmin(), 404);
+
+        return $template;
+    }
+
+    /** Main template or variant by slug, only when it is visible to this user. */
+    private function liveTemplate(string $slug, User $user): Template
+    {
+        $template = Template::where('slug', $slug)->firstOrFail();
+        abort_unless($user->isAdmin() || ($template->isPublished() && $template->root()->isPublished()), 404);
+
+        return $template;
+    }
+
+    /**
+     * What the user typed / uploaded, checked against the template's inputs.
+     *
+     * @return array{0: array<string, string>, 1: array<string, string>, 2: array<string, string>} [render values, photo paths, raw values]
+     */
+    private function inputs(Request $request, Template $template, bool $strict): array
+    {
+        return TemplateFields::resolve(
+            $template->inputs(),
+            (array) $request->input('values', []),
+            (array) $request->input('photos', []),
+            $request->user(),
+            $strict,
+        );
+    }
+}

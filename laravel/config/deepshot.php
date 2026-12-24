@@ -49,19 +49,6 @@ return [
         'monthly' => ['label' => 'Monthly', 'days' => 30],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Template categories (shown on Home and Templates)
-    |--------------------------------------------------------------------------
-    */
-
-    'categories' => [
-        ['key' => 'birthday', 'label' => 'Birthday', 'icon' => 'cake', 'tone' => 'pink'],
-        ['key' => 'eid', 'label' => 'Eid', 'icon' => 'moon', 'tone' => 'green'],
-        ['key' => 'wedding', 'label' => 'Wedding', 'icon' => 'heart', 'tone' => 'red'],
-        ['key' => 'quotes', 'label' => 'Quotes', 'icon' => 'quote', 'tone' => 'violet'],
-        ['key' => 'business', 'label' => 'Business', 'icon' => 'briefcase', 'tone' => 'blue'],
-        ['key' => 'wishes', 'label' => 'Wishes', 'icon' => 'sparkle', 'tone' => 'amber'],
-    ],
+    // Categories, site texts and themes are managed in the admin panel (database).
 
 ];

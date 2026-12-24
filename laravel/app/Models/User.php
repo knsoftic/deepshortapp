@@ -66,6 +66,11 @@ class User extends Authenticatable
         return $this->hasMany(LoginActivity::class);
     }
 
+    public function designs(): HasMany
+    {
+        return $this->hasMany(Design::class);
+    }
+
     public function activeSubscription(): ?Subscription
     {
         return $this->subscriptions()
@@ -73,6 +78,18 @@ class User extends Authenticatable
             ->where('ends_at', '>', now())
             ->orderByDesc('ends_at')
             ->first();
+    }
+
+    /** Unlink the device; the next successful login binds a new one. */
+    public function resetDevice(): void
+    {
+        $this->forceFill([
+            'device_hash' => null,
+            'device_fp_hash' => null,
+            'device_label' => null,
+            'device_bound_at' => null,
+            'session_key' => null,
+        ])->save();
     }
 
     public function isAdmin(): bool

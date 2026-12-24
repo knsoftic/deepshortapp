@@ -138,6 +138,43 @@
 
     /* 6. Light deterrent: no right-click / drag-save on design previews */
     document.addEventListener('contextmenu', (event) => {
-        if (event.target.closest('img, .tpl-art')) event.preventDefault();
+        if (event.target.closest('img, .tpl-art, .tpl-thumb')) event.preventDefault();
     });
+
+    /* 7. Forms: confirm before destructive actions, auto-submit filters */
+    document.addEventListener('submit', (event) => {
+        const form = event.target.closest('form[data-confirm]');
+        if (form && !window.confirm(form.dataset.confirm)) event.preventDefault();
+    }, true);
+
+    $$('[data-autosubmit]').forEach((input) => {
+        input.addEventListener('change', () => input.form.requestSubmit());
+    });
+
+    /* 8. Upload drop zones: pick or drop files and they upload straight away */
+    $$('[data-dropzone]').forEach((zone) => {
+        const input = zone.querySelector('input[type="file"]');
+        const send = () => { if (input.files.length) zone.closest('form').requestSubmit(); };
+
+        input.addEventListener('change', send);
+        ['dragenter', 'dragover'].forEach((type) => zone.addEventListener(type, (event) => {
+            event.preventDefault();
+            zone.classList.add('is-over');
+        }));
+        ['dragleave', 'drop'].forEach((type) => zone.addEventListener(type, () => zone.classList.remove('is-over')));
+        zone.addEventListener('drop', (event) => {
+            event.preventDefault();
+            input.files = event.dataTransfer.files;
+            send();
+        });
+    });
+
+    /* 9. New template: size preset cards fill in width and height */
+    const sizeW = document.querySelector('[data-size-w]');
+    const sizeH = document.querySelector('[data-size-h]');
+    $$('[data-size-preset]').forEach((radio) => radio.addEventListener('change', () => {
+        const [w, h] = radio.value.split('x');
+        sizeW.value = w;
+        sizeH.value = h;
+    }));
 })();

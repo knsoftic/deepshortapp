@@ -1,10 +1,20 @@
 <?php
 
+use App\Http\Controllers\Admin\AssetController;
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DeviceRequestController;
+use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\TemplateController as AdminTemplateController;
+use App\Http\Controllers\Admin\TemplateTransferController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\DeviceLockController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Dashboard\AccountController;
 use App\Http\Controllers\Dashboard\PageController;
+use App\Http\Controllers\Studio\DesignController;
+use App\Http\Controllers\Studio\TemplateController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -32,13 +42,97 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', 'device.session'])->group(function () {
     Route::get('/', [PageController::class, 'home'])->name('home');
-    Route::get('/templates', [PageController::class, 'templates'])->name('templates');
-    Route::get('/designs', [PageController::class, 'designs'])->name('designs');
     Route::get('/plans', [PageController::class, 'plans'])->name('plans');
+
+    // Templates: browse, fill in, preview, generate
+    Route::get('/templates', [TemplateController::class, 'index'])->name('templates');
+    Route::get('/t/{slug}', [TemplateController::class, 'show'])->name('studio.show');
+    Route::post('/t/{slug}/preview', [TemplateController::class, 'preview'])->middleware('throttle:60,1')->name('studio.preview');
+    Route::post('/t/{slug}/generate', [TemplateController::class, 'generate'])->middleware('throttle:12,1')->name('studio.generate');
+    Route::post('/photos', [TemplateController::class, 'photo'])->middleware('throttle:20,1')->name('studio.photo');
+    Route::get('/thumbs/{template}.png', [TemplateController::class, 'thumb'])->name('templates.thumb');
+
+    // My designs (private files, owner only)
+    Route::get('/designs', [DesignController::class, 'index'])->name('designs');
+    Route::get('/designs/{design}/image', [DesignController::class, 'image'])->name('designs.image');
+    Route::get('/designs/{design}/download', [DesignController::class, 'download'])->name('designs.download');
+    Route::delete('/designs/{design}', [DesignController::class, 'destroy'])->name('designs.destroy');
 
     Route::get('/account', [AccountController::class, 'show'])->name('account');
     Route::put('/account/profile', [AccountController::class, 'updateProfile'])->name('account.profile');
     Route::put('/account/password', [AccountController::class, 'updatePassword'])->middleware('throttle:6,1')->name('account.password');
 
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Admin panel (admins only; everyone else gets a 404)
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::controller(UserController::class)->group(function () {
+        Route::get('/users', 'index')->name('users.index');
+        Route::get('/users/{user}', 'show')->name('users.show');
+        Route::post('/users/{user}/subscription', 'grant')->name('users.grant');
+        Route::delete('/users/{user}/subscription', 'cancel')->name('users.cancel');
+        Route::post('/users/{user}/device-reset', 'resetDevice')->name('users.device-reset');
+        Route::post('/users/{user}/status', 'status')->name('users.status');
+        Route::post('/users/{user}/role', 'role')->name('users.role');
+    });
+
+    Route::controller(DeviceRequestController::class)->group(function () {
+        Route::get('/devices', 'index')->name('devices.index');
+        Route::post('/devices/{deviceRequest}/approve', 'approve')->name('devices.approve');
+        Route::post('/devices/{deviceRequest}/reject', 'reject')->name('devices.reject');
+    });
+
+    Route::controller(CategoryController::class)->group(function () {
+        Route::get('/categories', 'index')->name('categories.index');
+        Route::post('/categories', 'store')->name('categories.store');
+        Route::put('/categories/{category}', 'update')->name('categories.update');
+        Route::delete('/categories/{category}', 'destroy')->name('categories.destroy');
+    });
+
+    Route::controller(AssetController::class)->group(function () {
+        Route::get('/assets', 'index')->name('assets.index');
+        Route::get('/assets/list', 'list')->name('assets.list');
+        Route::post('/assets', 'store')->middleware('throttle:30,1')->name('assets.store');
+        Route::put('/assets/{asset}', 'update')->name('assets.update');
+        Route::delete('/assets/{asset}', 'destroy')->name('assets.destroy');
+        Route::get('/assets/{asset}/file', 'file')->name('assets.file');
+        Route::get('/assets/{asset}/font.png', 'fontPreview')->name('assets.font');
+        Route::get('/kit.json', 'kitThumbs')->name('kit.thumbs');
+        Route::get('/kit/{name}.png', 'kit')->where('name', '[a-z0-9-]+')->name('kit');
+    });
+
+    Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+    Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
+
+    Route::controller(TemplateTransferController::class)->group(function () {
+        Route::get('/templates/export', 'exportAll')->name('templates.export-all');
+        Route::post('/templates/import', 'import')->middleware('throttle:10,1')->name('templates.import');
+        Route::get('/templates/{template}/export', 'export')->name('templates.export');
+    });
+
+    Route::controller(AdminTemplateController::class)->group(function () {
+        Route::get('/templates', 'index')->name('templates.index');
+        Route::get('/templates/{template}/versions', 'versions')->name('templates.versions');
+        Route::get('/templates/{template}/versions/{version}', 'version')->name('templates.version');
+        Route::post('/palette', 'savePalette')->name('palette');
+        Route::get('/templates/create', 'create')->name('templates.create');
+        Route::post('/templates', 'store')->name('templates.store');
+        Route::post('/templates/reorder', 'reorder')->name('templates.reorder');
+        Route::get('/templates/{template}/edit', 'edit')->name('templates.edit');
+        Route::put('/templates/{template}', 'update')->name('templates.update');
+        Route::post('/templates/{template}/preview', 'preview')->middleware('throttle:300,1')->name('templates.preview');
+        Route::post('/templates/{template}/variant', 'variant')->name('templates.variant');
+        Route::post('/templates/{template}/duplicate', 'duplicate')->name('templates.duplicate');
+        Route::post('/templates/{template}/publish', 'publish')->name('templates.publish');
+        Route::delete('/templates/{template}', 'destroy')->name('templates.destroy');
+        Route::get('/templates/{template}/thumb.png', 'thumb')->name('templates.thumb');
+    });
 });

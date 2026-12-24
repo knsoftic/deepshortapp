@@ -1,0 +1,134 @@
+@extends('layouts.app')
+
+@section('title', $root->name)
+
+@push('scripts')<script src="@asset('assets/js/studio.js')" defer></script>@endpush
+
+@php
+    $config = [
+        'preview' => route('studio.preview', $active->slug),
+        'generate' => route('studio.generate', $active->slug),
+        'photo' => route('studio.photo'),
+        'remember' => 'ds-studio-'.$root->id,
+    ];
+@endphp
+
+@section('content')
+    <a class="back-link" href="{{ route('templates', $root->category ? ['category' => $root->category->slug] : []) }}"><x-icon name="arrow-left" :size="18" /> {{ $root->category?->name ?? 'Templates' }}</a>
+
+    <div class="studio">
+        {{-- Preview: always a server-rendered image, never the design itself --}}
+        <section class="studio-preview">
+            <div class="studio-stage">
+                <img data-preview src="{{ route('templates.thumb', $active) }}?v={{ $active->version() }}" alt="Preview of {{ $active->name }}" draggable="false">
+                <span class="studio-busy" data-busy hidden><span class="spinner"></span></span>
+            </div>
+            @if ($family->count() > 1)
+                <nav class="variant-strip" aria-label="Styles">
+                    @foreach ($family as $item)
+                        <a class="variant {{ $item->is($active) ? 'is-active' : '' }}" href="{{ route('studio.show', $root->slug) }}{{ $item->is($root) ? '' : '?v='.$item->slug }}" title="{{ $item->is($root) ? 'Original' : $item->name }}">
+                            <img src="{{ route('templates.thumb', $item) }}?v={{ $item->version() }}" alt="{{ $item->name }}" loading="lazy" draggable="false">
+                        </a>
+                    @endforeach
+                </nav>
+            @endif
+        </section>
+
+        <section class="studio-panel card">
+            <header class="studio-head">
+                <h2>{{ $active->is($root) ? $root->name : $root->name.' · '.$active->name }}</h2>
+                @if ($root->description)<p class="muted">{{ $root->description }}</p>@endif
+                <p class="studio-tags">
+                    <span class="pill">{{ $active->width }} × {{ $active->height }} px</span>
+                    @if ($root->status !== 'published')<span class="pill pill-warning">Draft — only admins see this</span>@endif
+                </p>
+            </header>
+
+            <form class="form studio-form" data-studio-form novalidate>
+                @forelse ($inputs as $field)
+                    @php
+                        $id = 'in-'.$field['key'];
+                        $name = $field['type'] === 'image' ? "photos[{$field['key']}]" : "values[{$field['key']}]";
+                    @endphp
+                    <div class="field" data-field="{{ $name }}">
+                        <label class="field-label" for="{{ $id }}">
+                            {{ $field['label'] }} @if ($field['required'])<span class="req" title="Required">*</span>@endif
+                        </label>
+
+                        @if ($field['type'] === 'image')
+                            <input type="hidden" name="{{ $name }}" data-photo-token>
+                            <label class="photo-pick" for="{{ $id }}">
+                                <span class="photo-pick-img" data-photo-thumb><x-icon name="image" :size="26" /></span>
+                                <span>
+                                    <strong data-photo-label>Choose a photo</strong>
+                                    <small>JPG, PNG or WebP · up to 12 MB</small>
+                                </span>
+                            </label>
+                            <input id="{{ $id }}" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" data-photo-input>
+                        @elseif ($field['type'] === 'multiline')
+                            <div class="field-control">
+                                <textarea id="{{ $id }}" name="{{ $name }}" rows="3" maxlength="{{ $field['max'] }}" placeholder="{{ $field['placeholder'] }}" @required($field['required'])>{{ $field['default'] }}</textarea>
+                            </div>
+                        @else
+                            @php
+                                [$type, $mode, $auto] = match ($field['type']) {
+                                    'number' => ['text', 'decimal', 'off'],
+                                    'phone' => ['tel', 'tel', 'tel'],
+                                    'email' => ['email', 'email', 'email'],
+                                    'date' => ['date', null, 'off'],
+                                    'url' => ['text', 'url', 'url'],
+                                    default => ['text', null, 'off'],
+                                };
+                            @endphp
+                            <div class="field-control">
+                                <input id="{{ $id }}" type="{{ $type }}" name="{{ $name }}" value="{{ $field['default'] }}" maxlength="{{ $field['max'] }}" placeholder="{{ $field['placeholder'] }}" autocomplete="{{ $auto }}" @if ($mode) inputmode="{{ $mode }}" @endif @required($field['required'])>
+                            </div>
+                        @endif
+                        <p class="field-error" data-error hidden></p>
+                    </div>
+                @empty
+                    <p class="muted-note"><x-icon name="check" :size="16" /> Nothing to fill in — this design is ready to download.</p>
+                @endforelse
+
+                <fieldset class="studio-output">
+                    <legend class="field-label">Download as</legend>
+                    <div class="seg" role="radiogroup" aria-label="File type">
+                        <label><input type="radio" name="format" value="png" checked> <span>PNG</span></label>
+                        <label><input type="radio" name="format" value="jpg"> <span>JPG</span></label>
+                    </div>
+                    <div class="seg" role="radiogroup" aria-label="Size">
+                        @foreach ($scales as $scale)
+                            <label title="{{ $active->width * $scale }} × {{ $active->height * $scale }} px">
+                                <input type="radio" name="scale" value="{{ $scale }}" @checked($loop->first)>
+                                <span>{{ $scale }}x <small>{{ $active->width * $scale }}×{{ $active->height * $scale }}</small></span>
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+
+                @unless ($entitled)
+                    <a class="plan-strip" href="{{ route('plans') }}">
+                        <x-icon name="crown" :size="20" />
+                        <span>{{ $site['studio.free_note'] }} 2x / 3x sizes are included in every plan.</span>
+                    </a>
+                @endunless
+
+                <p class="field-error" data-form-error hidden></p>
+                <button type="submit" class="btn btn-primary btn-block" data-generate>
+                    <x-icon name="sparkle" :size="18" /> <span>{{ $site['studio.generate'] }}</span>
+                </button>
+            </form>
+
+            <div class="studio-result" data-result hidden>
+                <p class="studio-result-title"><x-icon name="check" :size="18" /> Your image is ready</p>
+                <img data-result-img alt="Your finished image" draggable="false">
+                <div class="row">
+                    <a class="btn btn-primary" data-result-download href="#"><x-icon name="download" :size="18" /> Download</a>
+                    <a class="btn btn-outline" href="{{ route('designs') }}">My Designs</a>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script type="application/json" id="studio-config">@json($config)</script>
+@endsection

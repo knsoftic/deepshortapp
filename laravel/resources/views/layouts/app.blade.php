@@ -4,35 +4,76 @@
 
 @php
     $user = auth()->user();
-    $nav = [
-        ['route' => 'home', 'label' => 'Home', 'icon' => 'home'],
-        ['route' => 'templates', 'label' => 'Templates', 'icon' => 'grid'],
-        ['route' => 'designs', 'label' => 'My Designs', 'icon' => 'image'],
-        ['route' => 'plans', 'label' => 'Plans', 'icon' => 'crown'],
-        ['route' => 'account', 'label' => 'Account', 'icon' => 'user'],
+    $inAdmin = request()->routeIs('admin.*');
+    $brand = $site['brand.name'] ?? 'Deep Shot';
+
+    $nav = $inAdmin ? [
+        ['route' => 'admin.dashboard', 'match' => 'admin.dashboard', 'label' => 'Dashboard', 'icon' => 'home'],
+        ['route' => 'admin.templates.index', 'match' => 'admin.templates.*', 'label' => 'Templates', 'icon' => 'grid'],
+        ['route' => 'admin.assets.index', 'match' => 'admin.assets.*', 'label' => 'Assets', 'icon' => 'image'],
+        ['route' => 'admin.categories.index', 'match' => 'admin.categories.*', 'label' => 'Categories', 'icon' => 'sparkle'],
+        ['route' => 'admin.users.index', 'match' => 'admin.users.*', 'label' => 'Users', 'icon' => 'user'],
+        ['route' => 'admin.devices.index', 'match' => 'admin.devices.*', 'label' => 'Device requests', 'icon' => 'phone', 'badge' => $pendingDeviceCount ?? 0],
+        ['route' => 'admin.settings.index', 'match' => 'admin.settings.*', 'label' => 'Site settings', 'icon' => 'settings'],
+    ] : [
+        ['route' => 'home', 'match' => 'home', 'label' => 'Home', 'icon' => 'home'],
+        ['route' => 'templates', 'match' => 'templates|studio.*', 'label' => 'Templates', 'icon' => 'grid'],
+        ['route' => 'designs', 'match' => 'designs', 'label' => 'My Designs', 'icon' => 'image'],
+        ['route' => 'plans', 'match' => 'plans', 'label' => 'Plans', 'icon' => 'crown'],
+        ['route' => 'account', 'match' => 'account', 'label' => 'Account', 'icon' => 'user'],
     ];
+
+    $bottom = $inAdmin ? [
+        ['route' => 'admin.dashboard', 'match' => 'admin.dashboard', 'label' => 'Home', 'icon' => 'home'],
+        ['route' => 'admin.templates.index', 'match' => 'admin.templates.*', 'label' => 'Templates', 'icon' => 'grid'],
+        'create',
+        ['route' => 'admin.users.index', 'match' => 'admin.users.*', 'label' => 'Users', 'icon' => 'user'],
+        ['route' => 'admin.assets.index', 'match' => 'admin.assets.*', 'label' => 'Assets', 'icon' => 'image'],
+    ] : [
+        ['route' => 'home', 'match' => 'home', 'label' => 'Home', 'icon' => 'home'],
+        ['route' => 'templates', 'match' => 'templates|studio.*', 'label' => 'Templates', 'icon' => 'grid'],
+        'create',
+        ['route' => 'designs', 'match' => 'designs', 'label' => 'Designs', 'icon' => 'image'],
+        ['route' => 'account', 'match' => 'account', 'label' => 'Account', 'icon' => 'user'],
+    ];
+
+    $createRoute = $inAdmin ? route('admin.templates.create') : route('templates');
+    $isActive = fn (string $match) => request()->routeIs(...explode('|', $match));
 @endphp
 
+@if ($inAdmin)
+    @push('head')<link rel="stylesheet" href="@asset('assets/css/admin.css')">@endpush
+@endif
+
 @section('body')
-<div class="app">
+<div class="app {{ $inAdmin ? 'is-admin' : '' }}">
     {{-- Desktop / tablet-landscape sidebar --}}
     <aside class="sidebar">
-        <a class="brand" href="{{ route('home') }}">
+        <a class="brand" href="{{ $inAdmin ? route('admin.dashboard') : route('home') }}">
             <img class="brand-logo" src="{{ asset('icons/icon-192.png') }}" alt="" width="36" height="36">
-            <span class="brand-name">Deep Shot</span>
+            <span class="brand-name">{{ $brand }}</span>
+            @if ($inAdmin)<span class="admin-tag">Admin</span>@endif
         </a>
 
-        <a class="btn btn-primary btn-block side-create" href="{{ route('templates') }}">
-            <x-icon name="plus" :size="20" /> Create new
+        <a class="btn btn-primary btn-block side-create" href="{{ $createRoute }}">
+            <x-icon name="plus" :size="20" /> {{ $inAdmin ? 'New template' : 'Create new' }}
         </a>
 
         <nav class="side-nav" aria-label="Main">
             @foreach ($nav as $item)
-                <a href="{{ route($item['route']) }}" class="side-link {{ request()->routeIs($item['route']) ? 'is-active' : '' }}">
-                    <x-icon :name="$item['icon']" :size="20" /> {{ $item['label'] }}
+                <a href="{{ route($item['route']) }}" class="side-link {{ $isActive($item['match']) ? 'is-active' : '' }}">
+                    <x-icon :name="$item['icon']" :size="20" /> <span>{{ $item['label'] }}</span>
+                    @if (! empty($item['badge']))<span class="count-badge">{{ $item['badge'] }}</span>@endif
                 </a>
             @endforeach
         </nav>
+
+        @if ($user->isAdmin())
+            <a class="side-switch" href="{{ $inAdmin ? route('home') : route('admin.dashboard') }}">
+                <x-icon :name="$inAdmin ? 'arrow-left' : 'shield'" :size="18" />
+                {{ $inAdmin ? 'Back to app' : 'Admin panel' }}
+            </a>
+        @endif
 
         <div class="side-user">
             <span class="avatar">{{ $user->initials() }}</span>
@@ -45,10 +86,11 @@
 
     <div class="main">
         <header class="topbar">
-            <a class="topbar-logo" href="{{ route('home') }}" aria-label="Deep Shot home">
+            <a class="topbar-logo" href="{{ $inAdmin ? route('admin.dashboard') : route('home') }}" aria-label="{{ $brand }} home">
                 <img src="{{ asset('icons/icon-192.png') }}" alt="" width="32" height="32">
             </a>
             <h1 class="topbar-title">@yield('title')</h1>
+            @yield('topbar-actions')
 
             <div class="menu" data-menu>
                 <button type="button" class="icon-btn" data-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="More options">
@@ -62,7 +104,17 @@
                             <small>{{ $user->email }}</small>
                         </span>
                     </div>
-                    <a role="menuitem" href="{{ route('account') }}"><x-icon name="settings" :size="18" /> Account settings</a>
+                    @if ($user->isAdmin())
+                        @if ($inAdmin)
+                            <a role="menuitem" href="{{ route('home') }}"><x-icon name="arrow-left" :size="18" /> Back to app</a>
+                            <a role="menuitem" href="{{ route('admin.categories.index') }}"><x-icon name="sparkle" :size="18" /> Categories</a>
+                            <a role="menuitem" href="{{ route('admin.devices.index') }}"><x-icon name="phone" :size="18" /> Device requests</a>
+                            <a role="menuitem" href="{{ route('admin.settings.index') }}"><x-icon name="settings" :size="18" /> Site settings</a>
+                        @else
+                            <a role="menuitem" href="{{ route('admin.dashboard') }}"><x-icon name="shield" :size="18" /> Admin panel</a>
+                        @endif
+                    @endif
+                    <a role="menuitem" href="{{ route('account') }}"><x-icon name="user" :size="18" /> Account settings</a>
                     <a role="menuitem" href="{{ route('plans') }}"><x-icon name="crown" :size="18" /> Plans</a>
                     <button type="button" role="menuitem" data-install hidden><x-icon name="download" :size="18" /> Install app</button>
                     <form method="POST" action="{{ route('logout') }}">
@@ -73,7 +125,12 @@
             </div>
         </header>
 
-        <main class="content">
+        <main class="content @yield('content-class')">
+            @if (! $inAdmin && ($site['banner.enabled'] ?? false) && ($site['banner.text'] ?? ''))
+                <div class="alert alert-{{ $site['banner.tone'] ?? 'info' }} site-banner" role="status">
+                    <x-icon name="sparkle" :size="18" /> <span>{{ $site['banner.text'] }}</span>
+                </div>
+            @endif
             @include('partials.flash')
             @yield('content')
         </main>
@@ -81,11 +138,13 @@
 
     {{-- Mobile bottom navigation --}}
     <nav class="bottom-nav" aria-label="Main">
-        <a href="{{ route('home') }}" class="{{ request()->routeIs('home') ? 'is-active' : '' }}"><x-icon name="home" /><span>Home</span></a>
-        <a href="{{ route('templates') }}" class="{{ request()->routeIs('templates') ? 'is-active' : '' }}"><x-icon name="grid" /><span>Templates</span></a>
-        <a href="{{ route('templates') }}" class="bottom-create" aria-label="Create new"><x-icon name="plus" :size="26" /></a>
-        <a href="{{ route('designs') }}" class="{{ request()->routeIs('designs') ? 'is-active' : '' }}"><x-icon name="image" /><span>Designs</span></a>
-        <a href="{{ route('account') }}" class="{{ request()->routeIs('account') ? 'is-active' : '' }}"><x-icon name="user" /><span>Account</span></a>
+        @foreach ($bottom as $item)
+            @if ($item === 'create')
+                <a href="{{ $createRoute }}" class="bottom-create" aria-label="{{ $inAdmin ? 'New template' : 'Create new' }}"><x-icon name="plus" :size="26" /></a>
+            @else
+                <a href="{{ route($item['route']) }}" class="{{ $isActive($item['match']) ? 'is-active' : '' }}"><x-icon :name="$item['icon']" /><span>{{ $item['label'] }}</span></a>
+            @endif
+        @endforeach
     </nav>
 </div>
 
