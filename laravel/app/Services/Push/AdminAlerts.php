@@ -20,6 +20,7 @@ class AdminAlerts
         'device' => 'Device requests',
         'signup' => 'New sign-ups',
         'admin' => 'Admin changes',
+        'security' => 'Security',
     ];
 
     public static function send(string $type, string $title, string $body, string $url): void

@@ -10,10 +10,13 @@ use App\Rendering\TemplateFields;
 use App\Rendering\TemplateImages;
 use App\Rendering\TemplateRenderer;
 use App\Services\PhotoUploads;
+use App\Services\Push\AdminAlerts;
 use App\Services\Subscriptions;
+use App\Support\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -62,26 +65,61 @@ class TemplateController extends Controller
             'inputs' => $active->inputs(),
             // Bigger exports come with a plan; watermarked images are 1x only
             'scales' => $entitled ? TemplateRenderer::scalesFor($active->design()) : [1],
+            'livePreview' => self::livePreview($request->user()),
         ]);
     }
 
-    /** Live preview while typing (scaled down; watermarked on the free plan). */
-    public function preview(Request $request, string $slug, TemplateRenderer $renderer): Response
+    /**
+     * Live preview while typing. Only a demo: watermarked all over with the user's ID (so a
+     * copied preview shows who took it), small and compressed. The clean image comes only from
+     * Generate. The admin can switch it off; heavy use in one day is stopped and reported.
+     */
+    public function preview(Request $request, string $slug, TemplateRenderer $renderer): Response|JsonResponse
     {
-        $template = $this->liveTemplate($slug, $request->user());
-        [$values, $photos] = $this->inputs($request, $template, false);
+        $user = $request->user();
+        abort_unless(self::livePreview($user), 404);
+        $template = $this->liveTemplate($slug, $user);
 
-        // The live preview is only a demo: always marked "PREVIEW", small and compressed,
-        // so a screenshot of it is no use. The clean, full-size image comes only from Generate.
+        if (! $user->isAdmin()) {
+            $key = 'previews:'.$user->id.':'.now()->format('Ymd');
+            Cache::add($key, 0, now()->endOfDay());
+            $count = (int) Cache::increment($key);
+            if ($count > self::PREVIEWS_PER_DAY) {
+                if ($count === self::PREVIEWS_PER_DAY + 1) {
+                    AdminAlerts::send('security', 'Unusual preview use', "{$user->name} made more than ".self::PREVIEWS_PER_DAY.' previews today. Their previews are paused until tomorrow.', route('admin.users.show', $user, false));
+                }
+
+                return response()->json(['message' => 'Preview limit for today reached. Press Generate to make your image.'], 429);
+            }
+        }
+
+        [$values, $photos] = $this->inputs($request, $template, false);
         $image = $renderer->render($template->design(), $values, $photos, [
             'placeholders' => true,
             'watermark' => true,
+            'watermark_tag' => self::tag($user),
         ]);
 
-        return response($renderer->encode($renderer->scaleTo($image, 600), 'jpg', 72), 200, [
+        return response($renderer->encode($renderer->scaleTo($image, 520), 'jpg', 68), 200, [
             'Content-Type' => 'image/jpeg',
             'Cache-Control' => 'no-store, private, max-age=0',
+            'X-Robots-Tag' => 'noindex, noimageindex',
         ]);
+    }
+
+    /** Previews one user can make in a day before they are paused (normal use is far less). */
+    public const PREVIEWS_PER_DAY = 400;
+
+    /** Whether this user gets the live preview (admins always do). */
+    public static function livePreview(User $user): bool
+    {
+        return $user->isAdmin() || (string) Settings::get('studio.live_preview') !== '0';
+    }
+
+    /** Shown inside the watermark so a copied picture can be traced back to the account. */
+    private static function tag(User $user): string
+    {
+        return 'ID '.$user->id;
     }
 
     /** Final full-size image, saved to My Designs. */
@@ -98,7 +136,7 @@ class TemplateController extends Controller
         $scale = ! $watermark && in_array($scale, TemplateRenderer::scalesFor($template->design()), true) ? $scale : 1;
 
         @set_time_limit(120);
-        $image = $renderer->render($template->design(), $values, $photos, ['watermark' => $watermark, 'scale' => $scale]);
+        $image = $renderer->render($template->design(), $values, $photos, ['watermark' => $watermark, 'watermark_tag' => $watermark ? self::tag($request->user()) : '', 'scale' => $scale]);
         $path = "designs/{$request->user()->id}/".Str::random(40).".{$format}";
         Storage::disk('local')->put($path, $renderer->encode($image, $format));
 
@@ -132,9 +170,12 @@ class TemplateController extends Controller
         abort_unless($request->user()->isAdmin() || ($template->isPublished() && $template->root()->isPublished()), 404);
         $request->attributes->set('ds_cacheable', true);
 
-        return response()->file($images->thumbnail($template), [
-            'Content-Type' => 'image/png',
+        $clean = $request->user()->isAdmin(); // users only ever get the watermarked sample
+
+        return response()->file($images->thumbnail($template, $clean), [
+            'Content-Type' => $clean ? 'image/png' : 'image/jpeg',
             'Cache-Control' => 'private, max-age=31536000, immutable',
+            'X-Robots-Tag' => 'noindex, noimageindex',
         ]);
     }
 

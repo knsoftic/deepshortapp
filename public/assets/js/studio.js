@@ -85,7 +85,7 @@
         if (field) setFieldError(field, '');
         showError('');
         remember();
-        if (event.target.name?.startsWith('values[')) schedule();
+        if (cfg.preview && event.target.name?.startsWith('values[')) schedule();
     });
 
     /* 4. Photos: upload once, keep only a private token -------------------------- */
@@ -119,7 +119,7 @@
                 thumb.replaceChildren(img);
                 label.textContent = 'Change photo';
                 remember();
-                schedule(0);
+                if (cfg.preview) schedule(0);
             } catch (error) {
                 label.textContent = 'Choose a photo';
                 setFieldError(field, error.message);
@@ -183,5 +183,5 @@
         }
     });
 
-    refresh();
+    if (cfg.preview) refresh(); // live preview off: the watermarked sample stays until Generate
 })();

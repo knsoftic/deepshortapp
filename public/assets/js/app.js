@@ -252,6 +252,12 @@
         });
     });
 
+    /* Template previews and samples: no "Save image" menu or long-press (a deterrent only;
+       they are watermarked on the server, and the clean image comes only from Generate). */
+    const guarded = (el) => el instanceof HTMLImageElement && (el.matches('[data-preview]') || (el.getAttribute('src') || '').includes('/thumbs/'));
+    document.addEventListener('contextmenu', (event) => { if (guarded(event.target)) event.preventDefault(); });
+    document.addEventListener('dragstart', (event) => { if (guarded(event.target)) event.preventDefault(); });
+
     /* Admin notification form: show the page address box only for "Another page" */
     $$('[data-link-select]').forEach((select) => {
         const path = document.querySelector('[data-link-path]');

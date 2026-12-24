@@ -357,7 +357,7 @@ class TemplateController extends Controller
     {
         $request->attributes->set('ds_cacheable', true);
 
-        return response()->file($images->thumbnail($template), [
+        return response()->file($images->thumbnail($template, true), [
             'Content-Type' => 'image/png',
             'Cache-Control' => 'private, max-age=31536000, immutable',
         ]);

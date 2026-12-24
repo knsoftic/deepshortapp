@@ -10,6 +10,8 @@ class TemplateImages
 {
     public const THUMB_WIDTH = 540;
 
+    public const USER_THUMB_WIDTH = 480;
+
     public function __construct(private TemplateRenderer $renderer) {}
 
     public static function design(Template $template): array
@@ -18,21 +20,24 @@ class TemplateImages
     }
 
     /** Absolute path of an up-to-date thumbnail (rendered with sample photos). */
-    public function thumbnail(Template $template): string
+    /** Clean PNG for admins; for users a smaller JPEG with a soft watermark all over it. */
+    public function thumbnail(Template $template, bool $clean = false): string
     {
         $disk = Storage::disk('local');
-        $path = "cache/thumbs/{$template->id}-{$template->updated_at?->timestamp}.png";
+        $path = "cache/thumbs/{$template->id}-{$template->updated_at?->timestamp}".($clean ? '.png' : '-w.jpg');
 
         if (! $disk->exists($path)) {
             foreach ($disk->files('cache/thumbs') as $old) {
-                if (str_starts_with(basename($old), $template->id.'-')) {
+                $name = basename($old); // older versions only; keep the other copy (admin/user) of this one
+                if (str_starts_with($name, $template->id.'-') && ! str_starts_with($name, "{$template->id}-{$template->updated_at?->timestamp}")) {
                     $disk->delete($old);
                 }
             }
 
             $design = self::design($template);
-            $image = $this->renderer->render($design, TemplateFields::samples($design['fields']), [], ['placeholders' => true]);
-            $disk->put($path, $this->renderer->encode($this->renderer->scaleTo($image, self::THUMB_WIDTH)));
+            $image = $this->renderer->render($design, TemplateFields::samples($design['fields']), [], ['placeholders' => true, 'watermark' => $clean ? false : 'light']);
+            $image = $this->renderer->scaleTo($image, $clean ? self::THUMB_WIDTH : self::USER_THUMB_WIDTH);
+            $disk->put($path, $clean ? $this->renderer->encode($image) : $this->renderer->encode($image, 'jpg', 80));
         }
 
         return $disk->path($path);

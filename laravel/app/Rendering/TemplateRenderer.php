@@ -38,7 +38,7 @@ class TemplateRenderer
      * @param  array{width?: int, height?: int, background?: string, layers?: array}  $design
      * @param  array<string, string>  $values  input values keyed by input key ({{key}} in texts)
      * @param  array<string, string>  $photos  uploaded photo file paths keyed by image input key
-     * @param  array{watermark?: bool, placeholders?: bool, scale?: int}  $options
+     * @param  array{watermark?: bool|string, watermark_tag?: string, placeholders?: bool, scale?: int}  $options  watermark 'light' = softer (thumbnails)
      */
     public function render(array $design, array $values = [], array $photos = [], array $options = []): GdImage
     {
@@ -81,7 +81,7 @@ class TemplateRenderer
         }
 
         if ($options['watermark'] ?? false) {
-            $this->watermark($canvas);
+            $this->watermark($canvas, (string) ($options['watermark_tag'] ?? ''), ($options['watermark'] ?? null) === 'light');
         }
 
         return $canvas;
@@ -619,17 +619,21 @@ class TemplateRenderer
      | Watermark (free plan)
      * ------------------------------------------------------------------- */
 
-    private function watermark(GdImage $canvas): void
+    /**
+     * Diagonal text repeated over the whole picture, so it cannot be cropped or painted out.
+     * The tag (e.g. the user's ID) shows who a copied picture came from.
+     */
+    private function watermark(GdImage $canvas, string $tag = '', bool $light = false): void
     {
         $w = imagesx($canvas);
         $h = imagesy($canvas);
         $font = Fonts::path('sans-bold');
         $size = max(14, min($w, $h) / 22);
         $pt = $size * self::PT_PER_PX;
-        $text = 'DEEP SHOT  ·  PREVIEW';
-        $light = imagecolorallocatealpha($canvas, 255, 255, 255, 80);
-        $dark = imagecolorallocatealpha($canvas, 0, 0, 0, 105);
-        $stepX = (int) ($size * 14);
+        $text = 'DEEP SHOT  ·  PREVIEW'.($tag !== '' ? '  ·  '.mb_substr($tag, 0, 24) : '');
+        $white = imagecolorallocatealpha($canvas, 255, 255, 255, $light ? 92 : 80);
+        $dark = imagecolorallocatealpha($canvas, 0, 0, 0, $light ? 112 : 105);
+        $stepX = (int) ($size * ($tag !== '' ? 19 : 14));
         $stepY = (int) ($size * 6);
 
         imagealphablending($canvas, true);
@@ -637,7 +641,7 @@ class TemplateRenderer
             for ($x = -$w; $x < 2 * $w; $x += $stepX) {
                 $ox = $x + (intdiv($y, $stepY) % 2) * intdiv($stepX, 2);
                 imagettftext($canvas, $pt, 25, $ox + 1, $y + 1, $dark, $font, $text);
-                imagettftext($canvas, $pt, 25, $ox, $y, $light, $font, $text);
+                imagettftext($canvas, $pt, 25, $ox, $y, $white, $font, $text);
             }
         }
     }

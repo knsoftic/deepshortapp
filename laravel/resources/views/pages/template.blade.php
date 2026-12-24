@@ -6,7 +6,7 @@
 
 @php
     $config = [
-        'preview' => route('studio.preview', $active->slug),
+        'preview' => $livePreview ? route('studio.preview', $active->slug) : null,
         'generate' => route('studio.generate', $active->slug),
         'photo' => route('studio.photo'),
         'remember' => 'ds-studio-'.$root->id,
@@ -23,6 +23,9 @@
                 <img data-preview src="{{ route('templates.thumb', $active) }}?v={{ $active->version() }}" alt="Preview of {{ $active->name }}" draggable="false">
                 <span class="studio-busy" data-busy hidden><span class="spinner"></span></span>
             </div>
+            @unless ($livePreview)
+                <p class="studio-sample-note"><x-icon name="image" :size="16" /> Sample picture. Your own image appears after you press Generate.</p>
+            @endunless
             @if ($family->count() > 1)
                 <nav class="variant-strip" aria-label="Styles">
                     @foreach ($family as $item)
@@ -111,7 +114,7 @@
                         <span class="start-icon"><x-icon name="crown" :size="20" /></span>
                         <div class="grow stack-sm">
                             <strong>Premium {{ \App\Support\Settings::word(1, true) }}</strong>
-                            <small>Try it in the preview. To download it, get a plan that includes it.</small>
+                            <small>{{ $livePreview ? 'Try it in the preview. ' : '' }}To download it, get a plan that includes it.</small>
                             <div class="row wrap">
                                 @forelse ($unlockPlans as $unlock)
                                     <a class="btn btn-primary btn-sm" href="{{ route('checkout', $unlock) }}">{{ $unlock->name }} · {{ $unlock->priceLabel() }}</a>

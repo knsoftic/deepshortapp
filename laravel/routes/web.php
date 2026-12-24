@@ -36,13 +36,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
-    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:30,1')->name('login.store');
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:30,1,login.store')->name('login.store');
 
     Route::get('/register', [RegisterController::class, 'show'])->name('register');
-    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:10,1')->name('register.store');
+    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:10,1,register.store')->name('register.store');
 
     Route::get('/device-locked', [DeviceLockController::class, 'show'])->name('device.locked');
-    Route::post('/device-locked', [DeviceLockController::class, 'store'])->middleware('throttle:5,1')->name('device.request');
+    Route::post('/device-locked', [DeviceLockController::class, 'store'])->middleware('throttle:5,1,device.request')->name('device.request');
 });
 
 /*
@@ -58,21 +58,21 @@ Route::middleware(['auth', 'device.session'])->group(function () {
     // Buying a plan: gateway or manual transfer with a receipt
     Route::controller(CheckoutController::class)->group(function () {
         Route::get('/plans/{plan:slug}/pay', 'show')->name('checkout');
-        Route::post('/plans/{plan:slug}/pay/gateway', 'gateway')->middleware('throttle:6,1')->name('checkout.gateway');
-        Route::post('/plans/{plan:slug}/pay/manual', 'manual')->middleware('throttle:6,1')->name('checkout.manual');
+        Route::post('/plans/{plan:slug}/pay/gateway', 'gateway')->middleware('throttle:6,1,checkout.gateway')->name('checkout.gateway');
+        Route::post('/plans/{plan:slug}/pay/manual', 'manual')->middleware('throttle:6,1,checkout.manual')->name('checkout.manual');
         Route::get('/payments/{payment}', 'payment')->name('payments.show');
-        Route::post('/payments/{payment}/check', 'check')->middleware('throttle:6,1')->name('payments.check');
-        Route::post('/payments/{payment}/transaction', 'transaction')->middleware('throttle:5,1')->name('payments.transaction');
+        Route::post('/payments/{payment}/check', 'check')->middleware('throttle:6,1,payments.check')->name('payments.check');
+        Route::post('/payments/{payment}/transaction', 'transaction')->middleware('throttle:5,1,payments.transaction')->name('payments.transaction');
         Route::get('/payments/{payment}/proof.jpg', 'proof')->name('payments.proof');
     });
 
     // Templates: browse, fill in, preview, generate
     Route::get('/templates', [TemplateController::class, 'index'])->name('templates');
     Route::get('/t/{slug}', [TemplateController::class, 'show'])->name('studio.show');
-    Route::post('/t/{slug}/preview', [TemplateController::class, 'preview'])->middleware('throttle:60,1')->name('studio.preview');
-    Route::post('/t/{slug}/generate', [TemplateController::class, 'generate'])->middleware('throttle:12,1')->name('studio.generate');
-    Route::post('/photos', [TemplateController::class, 'photo'])->middleware('throttle:20,1')->name('studio.photo');
-    Route::get('/thumbs/{template}.png', [TemplateController::class, 'thumb'])->name('templates.thumb');
+    Route::post('/t/{slug}/preview', [TemplateController::class, 'preview'])->middleware('throttle:60,1,studio.preview')->name('studio.preview');
+    Route::post('/t/{slug}/generate', [TemplateController::class, 'generate'])->middleware('throttle:12,1,studio.generate')->name('studio.generate');
+    Route::post('/photos', [TemplateController::class, 'photo'])->middleware('throttle:20,1,studio.photo')->name('studio.photo');
+    Route::get('/thumbs/{template}.png', [TemplateController::class, 'thumb'])->middleware('throttle:300,1,templates.thumb')->name('templates.thumb');
 
     // My designs (private files, owner only)
     Route::get('/designs', [DesignController::class, 'index'])->name('designs');
@@ -83,17 +83,17 @@ Route::middleware(['auth', 'device.session'])->group(function () {
     Route::get('/account', [AccountController::class, 'show'])->name('account');
     Route::put('/account/profile', [AccountController::class, 'updateProfile'])->name('account.profile');
     Route::put('/account/theme', [AccountController::class, 'updateTheme'])->name('account.theme');
-    Route::put('/account/password', [AccountController::class, 'updatePassword'])->middleware('throttle:6,1')->name('account.password');
+    Route::put('/account/password', [AccountController::class, 'updatePassword'])->middleware('throttle:6,1,account.password')->name('account.password');
 
     // Live chat with support
     Route::get('/chat', [ChatController::class, 'show'])->name('chat');
-    Route::get('/chat/messages', [ChatController::class, 'messages'])->middleware('throttle:40,1')->name('chat.messages');
-    Route::post('/chat', [ChatController::class, 'store'])->middleware('throttle:15,1')->name('chat.store');
-    Route::get('/chat/files/{message}', [ChatController::class, 'file'])->middleware('throttle:240,1')->name('chat.file');
+    Route::get('/chat/messages', [ChatController::class, 'messages'])->middleware('throttle:40,1,chat.messages')->name('chat.messages');
+    Route::post('/chat', [ChatController::class, 'store'])->middleware('throttle:15,1,chat.store')->name('chat.store');
+    Route::get('/chat/files/{message}', [ChatController::class, 'file'])->middleware('throttle:240,1,chat.file')->name('chat.file');
 
     // Notifications: the in-app list and turning them on for this phone
     Route::get('/notifications', [UserNotificationController::class, 'index'])->name('notifications');
-    Route::post('/notifications/subscribe', [UserNotificationController::class, 'subscribe'])->middleware('throttle:10,1')->name('notifications.subscribe');
+    Route::post('/notifications/subscribe', [UserNotificationController::class, 'subscribe'])->middleware('throttle:10,1,notifications.subscribe')->name('notifications.subscribe');
 
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });
@@ -116,7 +116,7 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::post('/users/{user}/status', 'status')->name('users.status');
         Route::post('/users/{user}/role', 'role')->name('users.role');
         Route::get('/admins', 'admins')->name('admins');
-        Route::post('/admins', 'addAdmin')->middleware('throttle:10,1')->name('admins.store');
+        Route::post('/admins', 'addAdmin')->middleware('throttle:10,1,admin.admins.store')->name('admins.store');
     });
 
     Route::controller(DeviceRequestController::class)->group(function () {
@@ -136,7 +136,7 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
     Route::controller(AssetController::class)->group(function () {
         Route::get('/assets', 'index')->name('assets.index');
         Route::get('/assets/list', 'list')->name('assets.list');
-        Route::post('/assets', 'store')->middleware('throttle:30,1')->name('assets.store');
+        Route::post('/assets', 'store')->middleware('throttle:30,1,admin.assets.store')->name('assets.store');
         Route::put('/assets/{asset}', 'update')->name('assets.update');
         Route::delete('/assets/{asset}', 'destroy')->name('assets.destroy');
         Route::get('/assets/{asset}/file', 'file')->name('assets.file');
@@ -159,45 +159,45 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::get('/payments/{payment}', 'show')->name('payments.show');
         Route::post('/payments/{payment}/approve', 'approve')->name('payments.approve');
         Route::post('/payments/{payment}/reject', 'reject')->name('payments.reject');
-        Route::post('/payments/{payment}/check', 'check')->middleware('throttle:10,1')->name('payments.check');
+        Route::post('/payments/{payment}/check', 'check')->middleware('throttle:10,1,admin.payments.check')->name('payments.check');
     });
 
     Route::controller(AdminChatController::class)->group(function () {
         Route::get('/chat', 'index')->name('chat.index');
-        Route::get('/chat/files/{message}', 'file')->middleware('throttle:240,1')->name('chat.file');
-        Route::post('/chat/clear', 'clear')->middleware('throttle:5,1')->name('chat.clear');
+        Route::get('/chat/files/{message}', 'file')->middleware('throttle:240,1,admin.chat.file')->name('chat.file');
+        Route::post('/chat/clear', 'clear')->middleware('throttle:5,1,admin.chat.clear')->name('chat.clear');
         Route::get('/chat/{user}', 'show')->name('chat.show');
-        Route::get('/chat/{user}/messages', 'messages')->middleware('throttle:60,1')->name('chat.messages');
-        Route::post('/chat/{user}', 'store')->middleware('throttle:30,1')->name('chat.store');
+        Route::get('/chat/{user}/messages', 'messages')->middleware('throttle:60,1,admin.chat.messages')->name('chat.messages');
+        Route::post('/chat/{user}', 'store')->middleware('throttle:30,1,admin.chat.store')->name('chat.store');
     });
 
     Route::controller(NotificationController::class)->group(function () {
         Route::get('/notifications', 'index')->name('notifications');
-        Route::get('/notifications/pending', 'pending')->middleware('throttle:60,1')->name('notifications.pending');
-        Route::post('/notifications/send', 'send')->middleware('throttle:6,1')->name('notifications.send');
-        Route::post('/notifications/test', 'test')->middleware('throttle:5,1')->name('notifications.test');
+        Route::get('/notifications/pending', 'pending')->middleware('throttle:60,1,admin.notifications.pending')->name('notifications.pending');
+        Route::post('/notifications/send', 'send')->middleware('throttle:6,1,admin.notifications.send')->name('notifications.send');
+        Route::post('/notifications/test', 'test')->middleware('throttle:5,1,admin.notifications.test')->name('notifications.test');
         Route::delete('/notifications/{subscription}', 'unsubscribe')->name('notifications.unsubscribe');
     });
 
     Route::get('/ai-settings', [AiSettingsController::class, 'edit'])->name('ai-settings.edit');
     Route::put('/ai-settings', [AiSettingsController::class, 'update'])->name('ai-settings.update');
-    Route::post('/ai-settings/test', [AiSettingsController::class, 'test'])->middleware('throttle:6,1')->name('ai-settings.test');
+    Route::post('/ai-settings/test', [AiSettingsController::class, 'test'])->middleware('throttle:6,1,admin.ai-settings.test')->name('ai-settings.test');
 
     Route::get('/payment-settings', [PaymentSettingsController::class, 'edit'])->name('payment-settings.edit');
     Route::put('/payment-settings', [PaymentSettingsController::class, 'update'])->name('payment-settings.update');
-    Route::post('/payment-settings/test', [PaymentSettingsController::class, 'test'])->middleware('throttle:6,1')->name('payment-settings.test');
+    Route::post('/payment-settings/test', [PaymentSettingsController::class, 'test'])->middleware('throttle:6,1,admin.payment-settings.test')->name('payment-settings.test');
 
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
 
     Route::controller(TemplateTransferController::class)->group(function () {
         Route::get('/templates/export', 'exportAll')->name('templates.export-all');
-        Route::post('/templates/import', 'import')->middleware('throttle:10,1')->name('templates.import');
+        Route::post('/templates/import', 'import')->middleware('throttle:10,1,admin.templates.import')->name('templates.import');
         Route::get('/templates/{template}/export', 'export')->name('templates.export');
     });
 
     Route::get('/templates/from-image', [TemplateImageController::class, 'create'])->name('templates.from-image');
-    Route::post('/templates/from-image', [TemplateImageController::class, 'store'])->middleware('throttle:20,1')->name('templates.from-image.store');
+    Route::post('/templates/from-image', [TemplateImageController::class, 'store'])->middleware('throttle:20,1,admin.templates.from-image.store')->name('templates.from-image.store');
 
     Route::controller(AdminTemplateController::class)->group(function () {
         Route::get('/templates', 'index')->name('templates.index');
@@ -210,7 +210,7 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::post('/templates/reorder', 'reorder')->name('templates.reorder');
         Route::get('/templates/{template}/edit', 'edit')->name('templates.edit');
         Route::put('/templates/{template}', 'update')->name('templates.update');
-        Route::post('/templates/{template}/preview', 'preview')->middleware('throttle:300,1')->name('templates.preview');
+        Route::post('/templates/{template}/preview', 'preview')->middleware('throttle:300,1,admin.templates.preview')->name('templates.preview');
         Route::post('/templates/{template}/variant', 'variant')->name('templates.variant');
         Route::post('/templates/{template}/duplicate', 'duplicate')->name('templates.duplicate');
         Route::post('/templates/{template}/publish', 'publish')->name('templates.publish');
@@ -226,6 +226,6 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
 */
 
 // The phone asks what to show after a push (proves itself with its subscription secret)
-Route::post('/push/pending', [UserNotificationController::class, 'pending'])->middleware('throttle:60,1')->name('push.pending');
+Route::post('/push/pending', [UserNotificationController::class, 'pending'])->middleware('throttle:60,1,push.pending')->name('push.pending');
 
-Route::post('/payments/haoxpay/notify', GatewayCallbackController::class)->middleware('throttle:120,1')->name('payments.notify');
+Route::post('/payments/haoxpay/notify', GatewayCallbackController::class)->middleware('throttle:120,1,payments.notify')->name('payments.notify');

@@ -55,6 +55,7 @@ class Settings
         'Templates & studio' => [
             'templates.note' => ['Templates page note', 'text', 'Designs are rendered on our server, so you always get a clean HD image.', ''],
             'templates.empty' => ['When no templates', 'text', 'No templates here yet. New designs are added regularly.', ''],
+            'studio.live_preview' => ['Live preview while typing', 'toggle', '1', 'On: users see a small preview with a watermark and their user ID while they type. Off: users see only a watermarked sample picture, and their own image appears after they press Generate. Admins always see the preview.'],
             'studio.free_note' => ['Free plan note', 'text', 'Free plan images have a watermark. Subscribe to remove it.', 'Shown on the template page.'],
             'studio.generate' => ['Generate button', 'text', 'Generate image', ''],
             'designs.empty_title' => ['My Designs — empty heading', 'text', 'No designs yet', ''],
