@@ -28,6 +28,8 @@
     @case('briefcase')<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>@break
     @case('sparkle')<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="m12 8 1.3 2.7L16 12l-2.7 1.3L12 16l-1.3-2.7L8 12l2.7-1.3L12 8Z"/>@break
     @case('arrow-left')<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>@break
+    @case('more-h')<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>@break
+    @case('plus-square')<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>@break
     @case('share')<path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>@break
     @case('x')<path d="M18 6 6 18M6 6l12 12"/>@break
     @case('search')<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>@break

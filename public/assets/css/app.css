@@ -1206,6 +1206,10 @@ a.chip { color: var(--text); }
 .notice-icon.kind-promo { background: var(--primary-soft); }
 .notice-icon.kind-payment { color: #0f9d58; }
 .notice-icon.kind-plan { color: #e8a200; }
+.install-sheet { text-align: center; }
+.install-sheet .steps { text-align: left; }
+.install-sheet .steps .icon { color: var(--primary); }
+.install-sheet-icon { width: 64px; height: 64px; margin: 4px auto 0; border-radius: 16px; box-shadow: var(--shadow-lg); }
 .push-sheet { text-align: center; }
 .push-sheet .steps { text-align: left; }
 .push-sheet-icon { display: grid; place-items: center; width: 60px; height: 60px; margin: 4px auto 0; border-radius: 50%; background: var(--primary-soft); color: var(--primary); animation: bell-ring 1.6s ease 0.4s 2; }

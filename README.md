@@ -78,13 +78,17 @@ php artisan deepshot:device-requests                 # list pending device chang
 php artisan deepshot:device-approve 3                # approve request #3
 php artisan deepshot:device-reset 03001234567      # unlink device; next login binds a new one
 php artisan deepshot:subscribe 03001234567 monthly --note="Easypaisa ref 123"
-php artisan deepshot:user user@mail.com admin        # admin | user | suspend | activate
+php artisan deepshot:user 03001234567 admin          # admin | owner | user | suspend | activate
+php artisan deepshot:create-admin                    # new admin, or a new password for an admin (hidden typing)
 ```
 
-## Going live (cPanel)
+## Going live (any hosting)
 
-1. Upload `laravel/` **outside** `public_html` (e.g. `/home/USER/deepshot/laravel`).
-2. Point the domain's document root to `public/` (or copy `public/*` into `public_html` and fix the two paths in `index.php`).
-3. In `laravel/.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://your-domain`, `SESSION_SECURE_COOKIE=true`, production DB credentials.
-4. `php artisan migrate --force` and `php artisan optimize`.
-5. Use HTTPS (required for installing the app on phones).
+Full steps are in **Installation Guide.txt** (cPanel, VPS, domain/HTTPS, moving templates, updates, problems).
+Short version, on the server:
+
+```bash
+cd ~/deepshot            # the folder with install.sh, laravel/ and public/ (outside public_html)
+bash install.sh          # first install: checks PHP, libraries, .env, tables, web folder, first admin, cron
+bash install.sh --update # after new code
+```

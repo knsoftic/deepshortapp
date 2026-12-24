@@ -38,39 +38,75 @@
         });
     });
 
-    /* 3. Install app (Android/desktop prompt, manual steps on iPhone) */
+    /* 3. Install app: one tap where the browser can install (Android, computers), short steps on iPhone.
+          The popup opens by itself at most once a day until the app is installed (see install-sheet.blade.php). */
+    const installSheet = document.querySelector('[data-install-sheet]');
     const installButtons = $$('[data-install]');
-    const iosSheet = document.querySelector('[data-ios-sheet]');
     const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
-        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const ua = navigator.userAgent;
+    const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isAndroid = /android/i.test(ua);
+    const inAppBrowser = /FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|musical_ly|; wv\)/i.test(ua) || (isIOS && !/Safari\//.test(ua));
     let installPrompt = null;
 
+    const installAsked = () => { try { return Number(localStorage.getItem('ds-install-asked') || 0); } catch (e) { return 0; } };
+    const markInstallAsked = () => { try { localStorage.setItem('ds-install-asked', String(Date.now())); } catch (e) { /* private mode */ } };
     const showInstall = (show) => installButtons.forEach((b) => { b.hidden = !show; });
+    const installMode = () => (installPrompt ? 'prompt' : inAppBrowser ? 'inapp' : isIOS ? 'ios' : isAndroid ? 'android' : null);
+
+    const openInstall = () => {
+        const mode = installMode();
+        if (!installSheet || !mode || isStandalone) return;
+        installSheet.querySelectorAll('[data-install-steps]').forEach((list) => { list.hidden = list.dataset.installSteps !== mode; });
+        installSheet.querySelector('[data-install-go]').hidden = mode !== 'prompt';
+        installSheet.querySelector('[data-install-later]').textContent = mode === 'prompt' ? 'Not now' : 'Got it';
+        installSheet.hidden = false;
+    };
+    const closeInstall = () => { if (installSheet) installSheet.hidden = true; markInstallAsked(); };
+
+    // Opens by itself: never over another popup, never inside the installed app, at most once a day
+    const autoInstall = () => {
+        if (!installSheet || installSheet.dataset.auto !== '1' || isStandalone) return;
+        if (Date.now() - installAsked() < 24 * 3600 * 1000) return;
+        if (document.querySelector('.sheet-backdrop:not([hidden])')) return;
+        openInstall();
+    };
+
+    // The browser's own install box: one tap
+    const runInstall = async () => {
+        const prompt = installPrompt;
+        if (!prompt) { openInstall(); return; }
+        installPrompt = null;
+        if (installSheet) installSheet.hidden = true;
+        prompt.prompt();
+        const choice = await prompt.userChoice.catch(() => null);
+        if (choice && choice.outcome === 'accepted') showInstall(false);
+        else { markInstallAsked(); showInstall(isIOS || isAndroid); }
+    };
 
     window.addEventListener('beforeinstallprompt', (event) => {
         event.preventDefault();
         installPrompt = event;
         showInstall(true);
+        setTimeout(autoInstall, 1200);
     });
-    window.addEventListener('appinstalled', () => showInstall(false));
-
-    if (isIOS && !isStandalone && iosSheet) showInstall(true);
-
-    installButtons.forEach((button) => button.addEventListener('click', async () => {
-        if (installPrompt) {
-            installPrompt.prompt();
-            await installPrompt.userChoice;
-            installPrompt = null;
-            showInstall(false);
-        } else if (iosSheet) {
-            iosSheet.hidden = false;
-        }
-    }));
-
-    iosSheet?.addEventListener('click', (event) => {
-        if (event.target === iosSheet || event.target.closest('[data-ios-sheet-close]')) iosSheet.hidden = true;
+    window.addEventListener('appinstalled', () => {
+        installPrompt = null;
+        showInstall(false);
+        if (installSheet) installSheet.hidden = true;
     });
+
+    if (!isStandalone && (isIOS || isAndroid)) {
+        showInstall(true);
+        // iPhone and in-app browsers never get the install box, so show the steps
+        if (isIOS || inAppBrowser) setTimeout(autoInstall, 1500);
+    }
+
+    installButtons.forEach((button) => button.addEventListener('click', runInstall));
+    installSheet?.querySelector('[data-install-go]').addEventListener('click', runInstall);
+    installSheet?.querySelector('[data-install-later]').addEventListener('click', closeInstall);
+    installSheet?.addEventListener('click', (event) => { if (event.target === installSheet) closeInstall(); });
+    document.addEventListener('ds:install', openInstall);
 
     /* 4. Password tools: show/hide and strength meter */
     $$('[data-toggle-password]').forEach((button) => {

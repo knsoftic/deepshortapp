@@ -114,8 +114,7 @@
         if (mode === 'install') {
             store.set('ds-push-asked', Date.now());
             close();
-            const ios = document.querySelector('[data-ios-sheet]');
-            if (ios) ios.hidden = false;
+            document.dispatchEvent(new Event('ds:install'));
             return;
         }
         if (mode === 'blocked' && Notification.permission === 'denied') {
@@ -162,10 +161,8 @@
 
     try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (e) { /* not supported */ }
 
-    if (!supported) {
-        if (sheet.dataset.auto === '1' && isIOS && !standalone && due('ds-push-asked', 24)) setTimeout(() => open('install'), 1500);
-        return;
-    }
+    // iPhone in Safari: the Install popup (install-sheet.blade.php) comes first; it tells them about notifications
+    if (!supported) return;
 
     if (Notification.permission === 'granted') {
         // Allowed already: make sure this phone is linked to this account (quietly)
@@ -174,6 +171,9 @@
     }
 
     if (sheet.dataset.auto !== '1') return;
-    if (Notification.permission === 'default' && due('ds-push-asked', 3)) setTimeout(() => open('ask'), 1200);
-    if (Notification.permission === 'denied' && due('ds-push-asked', 24)) setTimeout(() => open('blocked'), 1200);
+    // In the browser the Install popup goes first; never two popups at once (it asks again on a later page)
+    const autoOpen = (next) => { if (!document.querySelector('.sheet-backdrop:not([hidden])')) open(next); };
+    const wait = standalone ? 1200 : 3500;
+    if (Notification.permission === 'default' && due('ds-push-asked', 3)) setTimeout(() => autoOpen('ask'), wait);
+    if (Notification.permission === 'denied' && due('ds-push-asked', 24)) setTimeout(() => autoOpen('blocked'), wait);
 })();

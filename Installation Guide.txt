@@ -1,0 +1,339 @@
+=====================================================================
+  DEEP SHOT — INSTALLATION GUIDE
+  How to put Deep Shot live on any hosting, domain or server
+=====================================================================
+
+KHULASA (Roman Urdu)
+---------------------
+1. Hosting par PHP 8.2+ aur ek MySQL database chahiye.
+2. Poora "Deep Short" folder (laravel/ aur public/ ke saath) hosting par
+   public_html ke BAHAR upload karein, masalan /home/USER/deepshot
+3. cPanel > MySQL Databases mein database + user banayein, user ko
+   ALL PRIVILEGES dein.
+4. cPanel > Terminal kholein aur chalayein:
+       cd ~/deepshot
+       bash install.sh
+   Script khud sab kuch karegi: check, libraries, .env, tables,
+   site files, admin account aur cron. Wo jo poochhe, jawab dein.
+5. SSL (https) on karein, site kholein, admin se login karein.
+6. Templates purani site se laane hon: wahan Admin > Templates >
+   "Export all", phir nayi site par Admin > Templates > Import.
+Baad mein update: nayi files daal kar  bash install.sh --update
+
+
+CONTENTS
+  1. What you need
+  2. Get the files
+  3. Install on cPanel (shared hosting)          <- most people
+  4. Install on a VPS / own server (Ubuntu)
+  5. Domain, subdomain and HTTPS
+  6. After installing: settings to fill in
+  7. Moving templates from another Deep Shot site
+  8. Updating to a new version
+  9. Backups
+ 10. Problems and fixes
+ 11. Run it on your own computer (XAMPP, Windows)
+ 12. Security rules
+
+
+---------------------------------------------------------------------
+1. WHAT YOU NEED
+---------------------------------------------------------------------
+  • PHP 8.2 or newer (8.3 is fine) with these extensions:
+      pdo_mysql, mbstring, openssl, gd (with FreeType), zip, fileinfo,
+      curl, ctype, tokenizer, xml, dom, session, filter, sodium
+    (install.sh checks all of them and tells you what is missing.)
+  • MySQL 5.7+ or MariaDB 10.4+ — one empty database and one user.
+  • SSH / Terminal access (cPanel has "Terminal"; most hosts allow it).
+  • A domain or subdomain, with SSL (https).
+  • Recommended PHP limits (cPanel > Select PHP Version > Options):
+      memory_limit         256M or more   (pictures are drawn on the server)
+      upload_max_filesize  64M or more    (template packages, fonts, videos)
+      post_max_size        64M or more
+      max_execution_time   120
+
+  The folders:
+      install.sh                  the installer / updater
+      Installation Guide.txt      this file
+      laravel/                    the app itself — NEVER put it inside public_html
+      public/                     the only files the web shows (index.php, assets, icons)
+      deploy/cpanel-deploy.sh     optional auto-deploy from GitHub (see section 8)
+
+
+---------------------------------------------------------------------
+2. GET THE FILES
+---------------------------------------------------------------------
+  Any one of these:
+  a) From GitHub on the server (Terminal):
+         cd ~
+         git clone https://github.com/knsoftic/deepshortapp.git deepshot
+     (If the repository is private, add a deploy key first:
+      cPanel > Git Version Control, or GitHub > Settings > Deploy keys.)
+  b) cPanel > Git Version Control > Create > paste the GitHub address,
+     folder: /home/USER/deepshot
+  c) Make a .zip of the "Deep Short" folder on your computer (WITHOUT the
+     laravel/vendor folder and WITHOUT laravel/.env), upload it with
+     cPanel > File Manager to /home/USER/ and Extract it. Rename the
+     folder to "deepshot".
+
+  You should end up with:
+      /home/USER/deepshot/install.sh
+      /home/USER/deepshot/laravel/
+      /home/USER/deepshot/public/
+
+
+---------------------------------------------------------------------
+3. INSTALL ON cPANEL (SHARED HOSTING)
+---------------------------------------------------------------------
+  Step 1  PHP version
+          cPanel > "Select PHP Version" (or "MultiPHP Manager"):
+          choose 8.2 or 8.3 for the domain. Under "Extensions" tick:
+          pdo_mysql, gd, zip, fileinfo, mbstring, intl, sodium, curl.
+
+  Step 2  Database
+          cPanel > MySQL Databases:
+            - Create New Database      e.g.  USER_deepshot
+            - Add New User             e.g.  USER_ds   (use "Password
+              Generator" for a strong password and keep it safe)
+            - Add User To Database > tick ALL PRIVILEGES > Make Changes
+
+  Step 3  Files
+          Put the files in /home/USER/deepshot (section 2).
+          They must be OUTSIDE public_html.
+
+  Step 4  Run the installer
+          cPanel > Terminal:
+              cd ~/deepshot
+              bash install.sh
+          It asks:
+            - Site address           e.g. https://example.com
+            - Database host          press Enter for "localhost"
+            - Database port          press Enter for 3306
+            - Database name / user   from step 2
+            - Database password      (hidden while you type)
+            - Web folder             choose 2 and press Enter for
+                                     /home/USER/public_html
+                                     (for an addon domain or subdomain use
+                                     its own folder, e.g. /home/USER/shop.example.com)
+            - Admin name, WhatsApp number and password (hidden)
+            - Add the cron job?      press Enter (Yes)
+          At the end it prints "Deep Shot is ready."
+
+          If the Terminal says the PHP version is too old, cPanel's command
+          line uses a different PHP. Run it like this instead:
+              bash install.sh --php=/opt/cpanel/ea-php83/root/usr/bin/php
+          (ea-php82 for 8.2). Ask your host for the path if unsure.
+
+  Step 5  HTTPS
+          cPanel > SSL/TLS Status > select the domain > Run AutoSSL.
+          Then open https://example.com and log in with the admin number.
+
+  No Terminal at all?  (rare)
+          Ask the host to run  "bash /home/USER/deepshot/install.sh"  once,
+          or ask them to enable SSH. The app cannot be installed without
+          running PHP on the server once.
+
+
+---------------------------------------------------------------------
+4. INSTALL ON A VPS / OWN SERVER (Ubuntu 22.04 / 24.04)
+---------------------------------------------------------------------
+  As root (or with sudo):
+      apt update
+      apt install -y nginx mariadb-server unzip git \
+          php8.3-fpm php8.3-cli php8.3-mysql php8.3-mbstring php8.3-xml \
+          php8.3-gd php8.3-zip php8.3-curl php8.3-intl
+      (On Ubuntu 22.04 add the ondrej/php PPA first for PHP 8.3.)
+
+  Database:
+      mysql
+        CREATE DATABASE deepshot CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+        CREATE USER 'deepshot'@'localhost' IDENTIFIED BY 'A-STRONG-PASSWORD';
+        GRANT ALL PRIVILEGES ON deepshot.* TO 'deepshot'@'localhost';
+        FLUSH PRIVILEGES;
+        EXIT;
+
+  Files and installer:
+      mkdir -p /var/www && cd /var/www
+      git clone https://github.com/knsoftic/deepshortapp.git deepshot
+      chown -R www-data:www-data /var/www/deepshot
+      cd /var/www/deepshot
+      sudo -u www-data bash install.sh
+        -> at "Web folder" choose 1 (the domain points to /var/www/deepshot/public)
+
+  Nginx site (/etc/nginx/sites-available/deepshot):
+      server {
+          listen 80;
+          server_name example.com www.example.com;
+          root /var/www/deepshot/public;
+          index index.php;
+          client_max_body_size 64M;
+          location / { try_files $uri $uri/ /index.php?$query_string; }
+          location ~ \.php$ {
+              include snippets/fastcgi-php.conf;
+              fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+          }
+          location ~ /\.(?!well-known) { deny all; }
+      }
+      ln -s /etc/nginx/sites-available/deepshot /etc/nginx/sites-enabled/
+      nginx -t && systemctl reload nginx
+
+  HTTPS:
+      apt install -y certbot python3-certbot-nginx
+      certbot --nginx -d example.com -d www.example.com
+
+  Apache instead of Nginx: set DocumentRoot to /var/www/deepshot/public,
+  "AllowOverride All" for that folder, and enable mod_rewrite
+  (a2enmod rewrite). The .htaccess in public/ does the rest.
+
+  Cron for www-data (if the installer could not add it):
+      crontab -u www-data -e
+      * * * * * cd /var/www/deepshot/laravel && php artisan schedule:run >> /dev/null 2>&1
+
+
+---------------------------------------------------------------------
+5. DOMAIN, SUBDOMAIN AND HTTPS
+---------------------------------------------------------------------
+  • Main domain on cPanel: web folder = /home/USER/public_html
+  • Addon domain / subdomain: cPanel shows its "Document Root" — use that
+    folder as the web folder in install.sh (option 2), or set the
+    document root to /home/USER/deepshot/public (option 1).
+  • Changing the domain later: edit APP_URL in laravel/.env (or run
+    bash install.sh and answer "n" to "Keep its settings?"), then
+    bash install.sh --update
+  • HTTPS is required: phones install the app and allow notifications
+    only on https. After moving to https, set SESSION_SECURE_COOKIE=true
+    in laravel/.env (the installer does this when the address is https).
+
+
+---------------------------------------------------------------------
+6. AFTER INSTALLING: SETTINGS TO FILL IN (in the site, as admin)
+---------------------------------------------------------------------
+  • Admin > Site settings
+      app name and words, "Live preview while typing" (off = safest),
+      device limits, contact / WhatsApp numbers, chat clean-up.
+  • Admin > Plans — prices, days, which templates each plan has.
+  • Admin > Payments > Payment settings
+      gateway merchant ID and secret are typed HERE only (never in
+      files or chat). Give the gateway your server's IP address if it
+      asks for a whitelist (cPanel shows it under "Shared IP Address").
+  • Admin > AI settings — optional key for "Templates > From an image".
+  • Admin > Notifications — push notification keys are made
+    automatically; send yourself a test with "Only me".
+  • Admin > Users — the first device you log in from becomes the
+    admin's device; other devices need approval.
+  • Phones: the site offers an "Install" popup by itself (one tap on
+    Android and computers; short steps on iPhone). Users can also tap
+    "Install app" in the menu.
+
+
+---------------------------------------------------------------------
+7. MOVING TEMPLATES FROM ANOTHER DEEP SHOT SITE
+---------------------------------------------------------------------
+  Templates live in the DATABASE and laravel/storage/app (not in the
+  code), so a new site starts empty.
+  On the old site:  Admin > Templates > "Export all"  (one .zip with
+                    every template, variant, picture, font, video,
+                    category, plan access, save history and brand colours)
+  On the new site:  Admin > Templates > Import > choose the .zip.
+                    Choose "Live or draft, as in the file" to keep them
+                    live, or "Drafts" to check them first.
+  Tick a few templates on the list to export only those.
+
+
+---------------------------------------------------------------------
+8. UPDATING TO A NEW VERSION
+---------------------------------------------------------------------
+  1. Get the new code into the same folder:
+         cd ~/deepshot && git pull
+     (or upload the new files over the old ones — keep laravel/.env and
+      laravel/storage/ as they are)
+  2. Run:
+         bash install.sh --update
+     It pauses the site for a moment, updates libraries and tables,
+     copies the site files to the web folder and rebuilds caches.
+     Your settings, users, templates and uploads are kept.
+
+  Automatic updates from GitHub (optional, cPanel): deploy/cpanel-deploy.sh
+  is the script the original site uses with cPanel "Git Version Control"
+  and a once-per-minute cron job. Edit its paths (HOME_DIR, PHP) for your
+  account before using it.
+
+
+---------------------------------------------------------------------
+9. BACKUPS
+---------------------------------------------------------------------
+  Keep both parts:
+    a) The database: cPanel > phpMyAdmin > select the database > Export
+       > Quick > SQL > Go.   (or: mysqldump -u USER -p DBNAME > backup.sql)
+    b) Uploaded files: the folder laravel/storage/app
+       (pictures, fonts, chat pictures/voice, generated images).
+  Also keep a copy of laravel/.env in a safe place (it has the database
+  password and the APP_KEY; without the same APP_KEY, saved gateway and
+  AI secrets cannot be read).
+  Templates alone can also be saved any time with Admin > Templates >
+  "Export all".
+
+
+---------------------------------------------------------------------
+10. PROBLEMS AND FIXES
+---------------------------------------------------------------------
+  "500 Server Error" or a blank page
+      Read the newest file in laravel/storage/logs/ — the last lines say why.
+      Most common: wrong DB details in laravel/.env, or storage not
+      writable. Fix, then:  bash install.sh --update
+  "PHP is missing: ..." while installing
+      Tick those extensions in cPanel > Select PHP Version > Extensions.
+  The domain still shows the hosting's default page
+      An old index.html is in the web folder — the installer renames it to
+      index.html.old; check that the web folder you gave is the domain's
+      document root.
+  "419 Page expired" after logging in
+      The address in APP_URL must match the address in the browser
+      (https vs http, www vs no www). Fix APP_URL, then bash install.sh --update
+  Pictures, fonts or imports fail to upload
+      Raise upload_max_filesize and post_max_size (section 1).
+  Images are slow or fail to render
+      Raise memory_limit to 256M or 512M.
+  Notifications or reminders never arrive
+      The cron job is missing: cPanel > Cron Jobs > Once Per Minute:
+      cd /home/USER/deepshot/laravel && php artisan schedule:run >> /dev/null 2>&1
+  Forgot the admin password / need another admin
+      cd ~/deepshot/laravel && php artisan deepshot:create-admin
+      Type the admin's WhatsApp number: it offers to set a new password
+      for that account. A new number creates another admin.
+  An admin's phone changed
+      php artisan deepshot:device-reset 03001234567   (the next login binds the new phone)
+
+
+---------------------------------------------------------------------
+11. RUN IT ON YOUR OWN COMPUTER (XAMPP, WINDOWS)
+---------------------------------------------------------------------
+  1. Install XAMPP (PHP 8.2+) and Composer (getcomposer.org).
+  2. Put the folder in C:\xampp\htdocs\Deep Short
+  3. Start MySQL in the XAMPP Control Panel, open http://localhost/phpmyadmin
+     and create a database "deepshot".
+  4. In a terminal:
+         cd "C:\xampp\htdocs\Deep Short\laravel"
+         composer install
+         copy .env.example .env
+         (edit .env: DB_DATABASE=deepshot, DB_USERNAME=root, DB_PASSWORD= )
+         php artisan key:generate
+         php artisan migrate
+         php artisan deepshot:create-admin
+         php artisan serve
+  5. Open http://localhost:8000
+  (install.sh also works in "Git Bash" on Windows.)
+
+
+---------------------------------------------------------------------
+12. SECURITY RULES
+---------------------------------------------------------------------
+  • laravel/ must never be inside public_html or any web folder. Only the
+    contents of public/ go there.
+  • Never share or upload laravel/.env anywhere (GitHub, chat, email).
+  • APP_DEBUG must be false on a live site (the installer sets it).
+  • Use https only.
+  • Use strong, different passwords for cPanel, the database and the admin.
+  • Gateway and AI secrets are typed only inside the admin panel; they are
+    stored encrypted.
+=====================================================================

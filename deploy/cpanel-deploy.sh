@@ -23,7 +23,7 @@ fi
 
 # Copy the app's public files (index.php, assets, icons) into the web root.
 if command -v rsync >/dev/null 2>&1; then
-  rsync -a --delete --exclude .well-known --exclude cgi-bin "$APP/public/" public_html/
+  rsync -a --delete --exclude .well-known --exclude cgi-bin --exclude deepshot-path.php "$APP/public/" public_html/
 else
   cp -a "$APP/public/." public_html/
 fi

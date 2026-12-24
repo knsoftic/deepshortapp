@@ -171,7 +171,7 @@
     </nav>
 </div>
 
-@include('partials.ios-install')
+@include('partials.install-sheet', ['auto' => ! request()->routeIs('studio.*', 'admin.*')])
 @include('partials.push-prompt', ['auto' => ! request()->routeIs('studio.*', 'notifications', 'admin.notifications')])
 @push('scripts')<script src="@asset('assets/js/push.js')" defer></script>@endpush
 @endsection

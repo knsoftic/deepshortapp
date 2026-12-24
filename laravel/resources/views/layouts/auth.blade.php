@@ -21,5 +21,5 @@
         </button>
     </main>
 
-    @include('partials.ios-install')
+    @include('partials.install-sheet')
 @endsection
