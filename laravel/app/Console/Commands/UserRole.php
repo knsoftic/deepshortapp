@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 class UserRole extends Command
 {
-    protected $signature = 'deepshot:user {whatsapp : WhatsApp number} {action : admin | user | suspend | activate}';
+    protected $signature = 'deepshot:user {whatsapp : WhatsApp number} {action : admin | owner | user | suspend | activate}';
 
     protected $description = 'Make a user admin, a normal user, or suspend / re-activate the account';
 
@@ -21,6 +21,14 @@ class UserRole extends Command
             return self::FAILURE;
         }
 
+        if ($this->argument('action') === 'owner') {
+            $user->forceFill(['role' => 'admin', 'status' => 'active'])->save();
+            \App\Support\Admins::setOwner($user);
+            $this->info("{$user->name} ({$user->whatsapp}) is now the main admin.");
+
+            return self::SUCCESS;
+        }
+
         $changes = match ($this->argument('action')) {
             'admin' => ['role' => 'admin'],
             'user' => ['role' => 'user'],
@@ -30,7 +38,7 @@ class UserRole extends Command
         };
 
         if ($changes === null) {
-            $this->error('Action must be one of: admin, user, suspend, activate.');
+            $this->error('Action must be one of: admin, owner, user, suspend, activate.');
 
             return self::FAILURE;
         }

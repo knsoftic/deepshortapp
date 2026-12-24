@@ -39,6 +39,10 @@ class LoginActivity extends Model
             'device_mismatch' => 'Signed out (device mismatch)',
             'device_cloned' => 'Signed out: account used on two devices',
             'password_changed' => 'Password changed',
+            'admin_granted' => 'Made an admin',
+            'device_added' => 'Extra device approved',
+            'device_removed' => 'Extra device removed',
+            'admin_removed' => 'Admin rights removed',
             'suspended' => 'Blocked: account suspended',
             default => ucfirst(str_replace('_', ' ', $this->event)),
         };

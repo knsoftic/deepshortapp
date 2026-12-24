@@ -28,6 +28,8 @@ return [
         'block_window_minutes' => 15,
         'rotate_minutes' => 15,
         'grace_seconds' => 90,
+        // Most devices one account may use. Every device after the first needs an admin's approval.
+        'max_devices' => (int) env('DS_MAX_DEVICES', 2),
     ],
 
     /*

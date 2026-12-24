@@ -74,22 +74,21 @@ class LoginController extends Controller
             throw ValidationException::withMessages(['whatsapp' => 'This account has been suspended. Contact support.']);
         }
 
-        if ($user->device_hash === null) {
-            DeviceGuard::bind($user, $request);
-            Activity::log($request, 'device_bound', $user);
-        } elseif (! DeviceGuard::matches($user, $request)) {
-            if (! DeviceGuard::canRecover($user, $request)) {
-                Activity::log($request, 'blocked_device', $user);
-                $request->session()->put('device_block', [
-                    'user_id' => $user->getKey(),
-                    'until' => now()->addMinutes(config('deepshot.device.block_window_minutes'))->timestamp,
-                ]);
+        $found = DeviceGuard::loginSlot($user, $request);
 
-                return redirect()->route('device.locked');
-            }
+        if ($found === null) {
+            Activity::log($request, 'blocked_device', $user);
+            $request->session()->put('device_block', [
+                'user_id' => $user->getKey(),
+                'until' => now()->addMinutes(config('deepshot.device.block_window_minutes'))->timestamp,
+            ]);
 
-            DeviceGuard::bind($user, $request);
-            Activity::log($request, 'device_recovered', $user);
+            return redirect()->route('device.locked');
+        }
+
+        [$slot, $event] = $found;
+        if ($event !== '') {
+            Activity::log($request, $event, $user);
         }
 
         foreach ($limits as [$key]) {
@@ -102,7 +101,7 @@ class LoginController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
-        DeviceGuard::startSession($user, $request);
+        DeviceGuard::startSession($user, $request, $slot);
 
         Activity::log($request, 'login', $user);
 
@@ -115,7 +114,8 @@ class LoginController extends Controller
 
         if ($user !== null) {
             Activity::log($request, 'logout', $user);
-            $user->forceFill(['session_key' => null])->save();
+            $slot = DeviceGuard::slot($user, $request);
+            $slot?->forceFill(['session_key' => null])->save();
         }
 
         Auth::guard('web')->logout();

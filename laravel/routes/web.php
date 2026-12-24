@@ -80,6 +80,7 @@ Route::middleware(['auth', 'device.session'])->group(function () {
 
     Route::get('/account', [AccountController::class, 'show'])->name('account');
     Route::put('/account/profile', [AccountController::class, 'updateProfile'])->name('account.profile');
+    Route::put('/account/theme', [AccountController::class, 'updateTheme'])->name('account.theme');
     Route::put('/account/password', [AccountController::class, 'updatePassword'])->middleware('throttle:6,1')->name('account.password');
 
     // Live chat with support
@@ -107,12 +108,15 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::post('/users/{user}/device-reset', 'resetDevice')->name('users.device-reset');
         Route::post('/users/{user}/status', 'status')->name('users.status');
         Route::post('/users/{user}/role', 'role')->name('users.role');
+        Route::get('/admins', 'admins')->name('admins');
+        Route::post('/admins', 'addAdmin')->middleware('throttle:10,1')->name('admins.store');
     });
 
     Route::controller(DeviceRequestController::class)->group(function () {
         Route::get('/devices', 'index')->name('devices.index');
         Route::post('/devices/{deviceRequest}/approve', 'approve')->name('devices.approve');
         Route::post('/devices/{deviceRequest}/reject', 'reject')->name('devices.reject');
+        Route::delete('/users/{user}/devices/{device}', 'remove')->name('devices.remove');
     });
 
     Route::controller(CategoryController::class)->group(function () {

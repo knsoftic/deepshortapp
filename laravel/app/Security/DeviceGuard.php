@@ -3,12 +3,15 @@
 namespace App\Security;
 
 use App\Models\User;
+use App\Models\UserDevice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Str;
 
 /**
- * Binds an account to one device and keeps exactly one live session per account.
+ * Binds an account to its device and keeps exactly one live session per device.
+ * The first device lives on the users row; extra devices an admin approved are
+ * UserDevice rows with the same columns (a "slot"). Every check below works on a slot.
  *
  * - Device token: 64 random chars in an encrypted, HttpOnly cookie. The DB only
  *   stores an HMAC of it, so a database leak does not reveal usable tokens.
@@ -112,7 +115,7 @@ class DeviceGuard
      * Does this request come from the device the account is bound to? (Used at login.)
      * A token that was copied to another browser and then replaced is not accepted.
      */
-    public static function matches(User $user, Request $request): bool
+    public static function matches(User|UserDevice $user, Request $request): bool
     {
         $token = self::token($request);
         if ($token === null || $user->device_hash === null) {
@@ -137,7 +140,7 @@ class DeviceGuard
      * cookie was copied to a second phone or browser: both are signed out and the
      * account is flagged for the admin. Returns 'ok', 'mismatch' or 'cloned'.
      */
-    public static function verify(User $user, Request $request): string
+    public static function verify(User|UserDevice $user, Request $request): string
     {
         $token = self::token($request);
         if ($token === null || $user->device_hash === null) {
@@ -169,7 +172,7 @@ class DeviceGuard
     }
 
     /** The browser proved it holds the new token: it becomes the only valid one. */
-    private static function promote(User $user, string $hash): void
+    private static function promote(User|UserDevice $user, string $hash): void
     {
         $user->forceFill([
             'device_prev_hash' => $user->device_hash,
@@ -180,11 +183,11 @@ class DeviceGuard
         ])->save();
     }
 
-    private static function rotate(User $user, Request $request, string $token): void
+    private static function rotate(User|UserDevice $user, Request $request, string $token): void
     {
         // The next token is derived from the current one with the app key, so the same
         // value can be sent again if the first reply was lost on a weak mobile network.
-        $next = substr(hash_hmac('sha256', 'next|'.$user->getKey().'|'.$token, (string) config('app.key')), 0, 64);
+        $next = substr(hash_hmac('sha256', 'next|'.$user->getMorphClass().$user->getKey().'|'.$token, (string) config('app.key')), 0, 64);
 
         if ($user->device_next_hash === null) {
             $last = $user->device_rotated_at ?? $user->device_bound_at;
@@ -208,7 +211,7 @@ class DeviceGuard
     }
 
     /** Same physical device whose cookie was lost (stable fingerprint matches). */
-    public static function canRecover(User $user, Request $request): bool
+    public static function canRecover(User|UserDevice $user, Request $request): bool
     {
         if (! config('deepshot.device.fingerprint_recovery') || $user->device_fp_hash === null) {
             return false;
@@ -219,7 +222,7 @@ class DeviceGuard
         return $fp !== null && self::token($request) !== null && hash_equals($user->device_fp_hash, $fp);
     }
 
-    public static function bind(User $user, Request $request): void
+    public static function bind(User|UserDevice $user, Request $request): void
     {
         $user->forceFill([
             'device_hash' => self::hash(self::token($request)),
@@ -238,24 +241,87 @@ class DeviceGuard
      * Older sessions are kept until their next request so EnsureDeviceSession
      * can tell that user why they were signed out, then they are destroyed.
      */
-    public static function startSession(User $user, Request $request): void
+    public static function startSession(User $user, Request $request, User|UserDevice|null $slot = null): void
     {
+        $slot ??= $user;
         $key = Str::random(64);
         $request->session()->put('ds_key', $key);
+        $request->session()->put('ds_slot', $slot instanceof UserDevice ? $slot->id : 0);
+
+        if ($slot instanceof UserDevice) {
+            $slot->forceFill(['session_key' => self::hash($key), 'last_used_at' => now()])->save();
+        }
 
         $user->forceFill([
-            'session_key' => self::hash($key),
+            'session_key' => $slot instanceof UserDevice ? $user->session_key : self::hash($key),
             'last_login_at' => now(),
             'last_login_ip' => $request->ip(),
         ])->save();
     }
 
-    public static function sessionIsCurrent(User $user, Request $request): bool
+    public static function sessionIsCurrent(User|UserDevice $user, Request $request): bool
     {
         $key = $request->session()->get('ds_key');
 
         return is_string($key)
             && $user->session_key !== null
             && hash_equals($user->session_key, self::hash($key));
+    }
+
+    /** The slot this signed-in session belongs to; null when that extra device was removed. */
+    public static function slot(User $user, Request $request): User|UserDevice|null
+    {
+        $id = (int) $request->session()->get('ds_slot', 0);
+
+        return $id === 0 ? $user : UserDevice::where('user_id', $user->getKey())->find($id);
+    }
+
+    /**
+     * Which slot this login comes from: an approved extra device, the first device
+     * (binding it if the account has none yet), or the same device whose cookie was
+     * lost. Null means a new device: the login is blocked until an admin approves it.
+     *
+     * @return array{0: User|UserDevice, 1: string}|null slot and activity event ('' for none)
+     */
+    public static function loginSlot(User $user, Request $request): ?array
+    {
+        $extras = $user->extraDevices()->get();
+
+        foreach ($extras as $device) {
+            if (self::matches($device, $request)) {
+                return [$device, ''];
+            }
+        }
+
+        if ($user->device_hash === null) {
+            self::bind($user, $request);
+
+            return [$user, 'device_bound'];
+        }
+
+        if (self::matches($user, $request)) {
+            return [$user, ''];
+        }
+
+        foreach ([$user, ...$extras] as $slot) {
+            if (self::canRecover($slot, $request)) {
+                self::bind($slot, $request);
+
+                return [$slot, 'device_recovered'];
+            }
+        }
+
+        return null;
+    }
+
+    public static function maxDevices(): int
+    {
+        return max(1, (int) config('deepshot.device.max_devices', 2));
+    }
+
+    /** First device (if linked) plus approved extra devices. */
+    public static function deviceCount(User $user): int
+    {
+        return ($user->device_hash !== null ? 1 : 0) + $user->extraDevices()->count();
     }
 }

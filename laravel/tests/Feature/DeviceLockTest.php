@@ -177,4 +177,58 @@ class DeviceLockTest extends TestCase
 
         $this->assertSame(0, User::sole()->device_flags);
     }
+
+    public function test_an_admin_can_allow_a_second_device_and_take_it_away(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $phone = $this->browser();
+        $this->register($phone);
+
+        $tablet = $this->browser();
+        $this->login($tablet)->assertRedirect(route('device.locked'));
+        $this->send($tablet, 'POST', '/device-locked', ['_token' => csrf_token(), 'type' => 'add'])->assertRedirect(route('device.locked'));
+        $request = \App\Models\DeviceChangeRequest::sole();
+        $this->assertSame('add', $request->type);
+
+        $request->load('user')->approveAsExtra();
+
+        // Both devices work at the same time, each with its own session
+        $this->login($tablet)->assertRedirect(route('home'));
+        $this->send($tablet, 'GET', '/')->assertOk();
+        $this->send($phone, 'GET', '/')->assertOk();
+        $this->send($tablet, 'GET', '/')->assertOk();
+
+        // A third one is still blocked
+        $third = $this->browser();
+        $this->login($third)->assertRedirect(route('device.locked'));
+
+        // A copied cookie of the second device is caught like on the first
+        $copy = $tablet;
+        $this->travel(16)->minutes();
+        $this->send($tablet, 'GET', '/')->assertOk();
+        $this->send($tablet, 'GET', '/')->assertOk();
+        $this->travel(2)->minutes();
+        $this->send($copy, 'GET', '/')->assertRedirect(route('login'));
+        $this->send($phone, 'GET', '/')->assertOk();
+
+        // Removing the extra device signs it out; the first device keeps working
+        $this->login($tablet)->assertRedirect(route('home'));
+        User::sole()->extraDevices()->delete();
+        $this->send($tablet, 'GET', '/')->assertRedirect(route('login'));
+        $this->login($tablet)->assertRedirect(route('device.locked'));
+        $this->send($phone, 'GET', '/')->assertOk();
+    }
+
+    public function test_the_admin_cannot_allow_more_devices_than_the_limit(): void
+    {
+        $this->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class, \App\Http\Middleware\EnsureDeviceSession::class]);
+        $user = User::forceCreate(['name' => 'Sara', 'whatsapp' => '+923009999999', 'password' => self::PASSWORD, 'status' => 'active', 'device_hash' => str_repeat('a', 64)]);
+        $user->extraDevices()->create(['device_hash' => str_repeat('b', 64)]);
+        $request = \App\Models\DeviceChangeRequest::create(['user_id' => $user->id, 'status' => 'pending', 'type' => 'add', 'device_hash' => str_repeat('c', 64)]);
+        $admin = User::forceCreate(['name' => 'Boss', 'whatsapp' => '+923008888888', 'password' => self::PASSWORD, 'role' => 'admin', 'status' => 'active']);
+
+        $this->actingAs($admin)->post("/admin/devices/{$request->id}/approve", ['as' => 'add'])->assertSessionHasErrors('device');
+        $this->assertSame(1, $user->extraDevices()->count());
+        $this->assertSame('pending', $request->fresh()->status);
+    }
 }

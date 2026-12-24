@@ -5,7 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Security\DeviceGuard;
+use App\Services\Push\AdminAlerts;
 use App\Services\Subscriptions;
+use App\Support\Admins;
+use App\Support\Phone;
+use App\Security\Activity;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -44,6 +48,7 @@ class UserController extends Controller
             'deviceId' => $user->device_hash ? DeviceGuard::shortId($user->device_hash) : null,
             'plans' => \App\Models\Plan::where('is_free', false)->ordered()->get(),
             'payments' => $user->payments()->latest()->limit(10)->get(),
+            'extraDevices' => $user->extraDevices()->get(),
         ]);
     }
 
@@ -76,7 +81,9 @@ class UserController extends Controller
     public function status(Request $request, User $user): RedirectResponse
     {
         $request->validate(['status' => ['required', Rule::in(['active', 'suspended'])]]);
-        abort_if($user->is($request->user()), 422, 'You cannot suspend yourself.');
+        if ($reason = Admins::blockReason($request->user(), $user)) {
+            return back()->withErrors(['account' => $reason]);
+        }
 
         $user->forceFill([
             'status' => $request->input('status'),
@@ -89,10 +96,62 @@ class UserController extends Controller
     public function role(Request $request, User $user): RedirectResponse
     {
         $request->validate(['role' => ['required', Rule::in(['admin', 'user'])]]);
-        abort_if($user->is($request->user()), 422, 'You cannot change your own role.');
 
-        $user->forceFill(['role' => $request->input('role')])->save();
+        if ($request->input('role') === 'admin') {
+            return $this->makeAdmin($request, $user);
+        }
 
-        return back()->with('status', $request->input('role') === 'admin' ? 'User is now an admin.' : 'Admin rights removed.');
+        if ($reason = Admins::blockReason($request->user(), $user)) {
+            return back()->withErrors(['account' => $reason]);
+        }
+        if (! $user->isAdmin()) {
+            return back();
+        }
+
+        $user->forceFill(['role' => 'user'])->save();
+        Activity::log($request, 'admin_removed', $user);
+        AdminAlerts::send('admin', 'Admin removed: '.$user->name, 'By '.$request->user()->name.' · '.Phone::display($user->whatsapp), route('admin.admins', [], false));
+
+        return back()->with('status', $user->name.' is no longer an admin.');
+    }
+
+    /** Everyone with admin rights, and a form to add one by WhatsApp number. */
+    public function admins(Request $request): View
+    {
+        return view('admin.users.admins', [
+            'admins' => User::where('role', 'admin')->orderBy('id')->get(),
+            'ownerId' => Admins::ownerId(),
+            'isOwner' => Admins::isOwner($request->user()),
+            'lastSeen' => \App\Models\LoginActivity::whereIn('user_id', User::where('role', 'admin')->select('id'))->where('event', 'login')->groupBy('user_id')->selectRaw('user_id, max(created_at) as at')->pluck('at', 'user_id'),
+        ]);
+    }
+
+    public function addAdmin(Request $request): RedirectResponse
+    {
+        $request->validate(['whatsapp' => ['required', 'string', 'max:30']]);
+        $user = User::findByWhatsapp($request->input('whatsapp'));
+
+        if ($user === null) {
+            return back()->withInput()->withErrors(['whatsapp' => 'No account uses this WhatsApp number. Ask them to sign up first.']);
+        }
+
+        return $this->makeAdmin($request, $user);
+    }
+
+    private function makeAdmin(Request $request, User $user): RedirectResponse
+    {
+        if ($user->isAdmin()) {
+            return back()->with('status', $user->name.' is already an admin.');
+        }
+        if (! $user->isActive()) {
+            return back()->withInput()->withErrors(['whatsapp' => 'This account is suspended. Activate it first.', 'account' => 'This account is suspended. Activate it first.']);
+        }
+
+        $user->forceFill(['role' => 'admin'])->save();
+        Admins::forget();
+        Activity::log($request, 'admin_granted', $user);
+        AdminAlerts::send('admin', 'New admin: '.$user->name, 'Added by '.$request->user()->name.' · '.Phone::display($user->whatsapp), route('admin.admins', [], false));
+
+        return back()->with('status', $user->name.' is now an admin.');
     }
 }

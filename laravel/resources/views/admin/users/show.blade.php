@@ -84,7 +84,7 @@
 
         <div class="stack">
             <section class="panel">
-                <div class="panel-head"><h3><x-icon name="phone" :size="18" /> Locked device</h3></div>
+                <div class="panel-head"><h3><x-icon name="phone" :size="18" /> {{ $extraDevices->isNotEmpty() ? 'Devices' : 'Locked device' }}</h3></div>
                 <div class="panel-body">
                     <dl class="kv">
                         <dt>Device</dt><dd>{{ $user->device_label ?? 'Not locked yet' }} @if ($deviceId)<span class="device-id">{{ $deviceId }}</span>@endif</dd>
@@ -97,13 +97,33 @@
                         @csrf
                         <button class="btn btn-outline btn-sm" type="submit"><x-icon name="refresh" :size="16" /> Unlink device</button>
                     </form>
+                    @if ($extraDevices->isNotEmpty())
+                        <h4 class="sub-head">Also allowed ({{ $extraDevices->count() + ($user->device_hash ? 1 : 0) }} of {{ \App\Security\DeviceGuard::maxDevices() }} devices)</h4>
+                        <ul class="list">
+                            @foreach ($extraDevices as $extra)
+                                <li>
+                                    <span class="grow"><strong>{{ $extra->device_label ?? 'Device' }} <span class="device-id">{{ \App\Security\DeviceGuard::shortId($extra->device_hash) }}</span></strong><small>Approved {{ $extra->device_bound_at?->format('d M Y') }}{{ $extra->last_used_at ? ' · last login '.$extra->last_used_at->diffForHumans() : '' }}</small></span>
+                                    <form method="POST" action="{{ route('admin.devices.remove', [$user, $extra]) }}" data-confirm="Remove this device? It is signed out right away.">
+                                        @csrf @method('DELETE')
+                                        <button class="btn btn-ghost btn-xs danger-text" type="submit">Remove</button>
+                                    </form>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
                 </div>
             </section>
 
             <section class="panel">
                 <div class="panel-head"><h3><x-icon name="shield" :size="18" /> Account controls</h3></div>
                 <div class="panel-body action-grid">
-                    @if (! $user->is(auth()->user()))
+                    @error('account')<p class="alert alert-danger">{{ $message }}</p>@enderror
+                    @php $blocked = \App\Support\Admins::blockReason(auth()->user(), $user); @endphp
+                    @if ($user->is(auth()->user()))
+                        <p class="muted">This is your own account.</p>
+                    @elseif ($blocked && $user->isAdmin())
+                        <p class="muted"><x-icon name="shield" :size="16" /> {{ \App\Support\Admins::isOwner($user) ? 'Main admin.' : 'Admin.' }} {{ $blocked }}</p>
+                    @else
                         <form method="POST" action="{{ route('admin.users.status', $user) }}" data-confirm="{{ $user->status === 'active' ? 'Suspend this account? They will be signed out immediately.' : 'Activate this account again?' }}">
                             @csrf
                             <input type="hidden" name="status" value="{{ $user->status === 'active' ? 'suspended' : 'active' }}">
@@ -116,8 +136,6 @@
                             <input type="hidden" name="role" value="{{ $user->isAdmin() ? 'user' : 'admin' }}">
                             <button class="btn btn-ghost btn-sm" type="submit"><x-icon name="shield" :size="16" /> {{ $user->isAdmin() ? 'Remove admin rights' : 'Make admin' }}</button>
                         </form>
-                    @else
-                        <p class="muted">This is your own account.</p>
                     @endif
                 </div>
             </section>

@@ -13,6 +13,7 @@
         ['route' => 'admin.assets.index', 'match' => 'admin.assets.*', 'label' => 'Assets', 'icon' => 'image'],
         ['route' => 'admin.categories.index', 'match' => 'admin.categories.*', 'label' => 'Categories', 'icon' => 'sparkle'],
         ['route' => 'admin.users.index', 'match' => 'admin.users.*', 'label' => 'Users', 'icon' => 'user'],
+        ['route' => 'admin.admins', 'match' => 'admin.admins*', 'label' => 'Admins', 'icon' => 'shield'],
         ['route' => 'admin.plans.index', 'match' => 'admin.plans.*', 'label' => 'Plans', 'icon' => 'crown'],
         ['route' => 'admin.payments.index', 'match' => 'admin.payments.*|admin.payment-settings.*', 'label' => 'Payments', 'icon' => 'wallet', 'badge' => $pendingPaymentCount ?? 0],
         ['route' => 'admin.chat.index', 'match' => 'admin.chat.*', 'label' => 'Chat', 'icon' => 'chat', 'badge' => $unreadChatCount ?? 0],
@@ -111,6 +112,7 @@
                         @if ($inAdmin)
                             <a role="menuitem" href="{{ route('home') }}"><x-icon name="arrow-left" :size="18" /> Back to app</a>
                             <a role="menuitem" href="{{ route('admin.categories.index') }}"><x-icon name="sparkle" :size="18" /> Categories</a>
+                            <a role="menuitem" href="{{ route('admin.admins') }}"><x-icon name="shield" :size="18" /> Admins</a>
                             <a role="menuitem" href="{{ route('admin.chat.index') }}"><x-icon name="chat" :size="18" /> Chat</a>
                             <a role="menuitem" href="{{ route('admin.notifications') }}"><x-icon name="bell" :size="18" /> Phone notifications</a>
                             <a role="menuitem" href="{{ route('admin.payments.index') }}"><x-icon name="wallet" :size="18" /> Payments</a>

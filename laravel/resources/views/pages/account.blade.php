@@ -14,12 +14,14 @@
 
     <div class="account-grid">
         <section class="card">
-            <h3 class="card-title"><x-icon name="phone" :size="20" /> Locked device</h3>
-            <p class="big-line">{{ $user->device_label ?? 'Not linked yet' }} <span class="device-id">{{ $deviceId }}</span> <span class="pill pill-success">This device</span></p>
-            @if ($user->device_bound_at)
-                <p class="muted">Linked on {{ $user->device_bound_at->format('d M Y, h:i A') }}</p>
-            @endif
-            <p class="muted">Your account cannot be opened on any other phone or computer. Logging in again signs out every other session.</p>
+            <h3 class="card-title"><x-icon name="phone" :size="20" /> {{ $devices->count() > 1 ? 'Your devices' : 'Locked device' }}</h3>
+            @forelse ($devices as $device)
+                <p class="big-line">{{ $device['label'] }} <span class="device-id">{{ $device['id'] }}</span>@if ($device['current']) <span class="pill pill-success">This device</span>@endif</p>
+                @if ($device['since'])<p class="muted">Linked on {{ $device['since']->format('d M Y, h:i A') }}</p>@endif
+            @empty
+                <p class="big-line">Not linked yet</p>
+            @endforelse
+            <p class="muted">Your account opens only on {{ $devices->count() > 1 ? 'these devices' : 'this device' }}.@if ($maxDevices > 1 && $devices->count() < $maxDevices) Need it on another phone too? Log in there and tap “Use it on both devices”; our team approves it.@endif</p>
         </section>
 
         <section class="card">
@@ -32,6 +34,25 @@
                 <a class="btn btn-outline" href="{{ route('plans') }}">View plans</a>
             @endif
         </section>
+
+        @if ($themes)
+            <section class="card">
+                <h3 class="card-title"><x-icon name="sparkle" :size="20" /> Theme</h3>
+                <form method="POST" action="{{ route('account.theme') }}" class="form">
+                    @csrf
+                    @method('PUT')
+                    <div class="theme-picks">
+                        @foreach ($themes as $key => $theme)
+                            <label class="theme-option">
+                                <input type="radio" name="theme" value="{{ $key }}" @checked($myTheme === $key)>
+                                <span class="theme-card"><span class="theme-swatch swatch-{{ $key }}"></span>{{ $theme['label'] }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <button type="submit" class="btn btn-primary">Use this theme</button>
+                </form>
+            </section>
+        @endif
 
         <section class="card">
             <h3 class="card-title"><x-icon name="user" :size="20" /> Profile</h3>

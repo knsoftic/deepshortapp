@@ -23,6 +23,23 @@ class DeviceChangeRequest extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Add the requested device next to the ones the account already has. */
+    public function approveAsExtra(?User $admin = null): UserDevice
+    {
+        $device = $this->user->extraDevices()->create([
+            'device_hash' => $this->device_hash,
+            'device_fp_hash' => $this->device_fp_hash,
+            'device_label' => $this->device_label,
+            'device_bound_at' => now(),
+            'device_rotated_at' => now(),
+            'approved_by' => $admin?->id,
+        ]);
+
+        $this->update(['status' => 'approved', 'type' => 'add', 'resolved_at' => now()]);
+
+        return $device;
+    }
+
     /** Move the account to the requested device. The old device is signed out on its next request. */
     public function approve(): void
     {
@@ -38,7 +55,12 @@ class DeviceChangeRequest extends Model
             'session_key' => null,
         ])->save();
 
-        $this->update(['status' => 'approved', 'resolved_at' => now()]);
+        $this->update(['status' => 'approved', 'type' => 'move', 'resolved_at' => now()]);
+    }
+
+    public function typeLabel(): string
+    {
+        return $this->type === 'add' ? 'Use on this device too' : 'Move to this device';
     }
 
     public function reject(): void

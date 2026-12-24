@@ -19,6 +19,7 @@ class AdminAlerts
         'payment' => 'Payments',
         'device' => 'Device requests',
         'signup' => 'New sign-ups',
+        'admin' => 'Admin changes',
     ];
 
     public static function send(string $type, string $title, string $body, string $url): void

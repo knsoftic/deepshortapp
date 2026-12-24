@@ -15,13 +15,35 @@ class AccountController extends Controller
     public function show(Request $request): View
     {
         $user = $request->user();
+        $current = DeviceGuard::slot($user, $request);
+        $devices = collect([$user, ...$user->extraDevices()->get()])
+            ->filter(fn ($d) => $d->device_hash !== null)
+            ->map(fn ($d) => [
+                'label' => $d->device_label ?? 'Device',
+                'id' => DeviceGuard::shortId($d->device_hash),
+                'since' => $d->device_bound_at,
+                'current' => $current !== null && $d->is($current) && $d::class === $current::class,
+            ])->values();
 
         return view('pages.account', [
             'user' => $user,
-            'deviceId' => DeviceGuard::shortId($user->device_hash),
+            'devices' => $devices,
+            'maxDevices' => DeviceGuard::maxDevices(),
+            'themes' => \App\Support\Settings::enabled('theme.user_choice') ? \App\Support\Settings::THEMES : [],
+            'myTheme' => \App\Support\Settings::themeFor($user),
             'subscription' => $user->activeSubscription(),
             'activities' => $user->loginActivities()->latest('id')->limit(10)->get(),
         ]);
+    }
+
+    public function updateTheme(Request $request): RedirectResponse
+    {
+        abort_unless(\App\Support\Settings::enabled('theme.user_choice'), 404);
+        $data = $request->validate(['theme' => ['required', \Illuminate\Validation\Rule::in(array_keys(\App\Support\Settings::THEMES))]]);
+
+        $request->user()->forceFill(['theme' => $data['theme']])->save();
+
+        return redirect()->route('account')->with('status', 'Theme changed.');
     }
 
     public function updateProfile(Request $request): RedirectResponse

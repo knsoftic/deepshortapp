@@ -11,8 +11,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Runs on every signed-in request. The session survives only while:
- *  - it is the account's newest login (single active session),
- *  - it comes from the bound device,
+ *  - it is the newest login on its device (one live session per device),
+ *  - it comes from that approved device (the first one or an extra one),
  *  - the account is not suspended.
  */
 class EnsureDeviceSession
@@ -29,15 +29,21 @@ class EnsureDeviceSession
             return $this->kick($request, 'suspended', 'Your account has been suspended. Contact support.');
         }
 
-        if (! DeviceGuard::sessionIsCurrent($user, $request)) {
+        $slot = DeviceGuard::slot($user, $request);
+        if ($slot === null) {
+            return $this->kick($request, 'device_removed', 'This device was removed from your account.');
+        }
+
+        if (! DeviceGuard::sessionIsCurrent($slot, $request)) {
             return $this->kick($request, 'session_revoked', 'You were signed out because your account was signed in again.');
         }
 
-        $device = DeviceGuard::verify($user, $request);
+        $device = DeviceGuard::verify($slot, $request);
 
         if ($device === 'cloned') {
-            // The same device cookie is in use on two phones or browsers: end every session.
-            $user->forceFill(['session_key' => null, 'device_flags' => $user->device_flags + 1])->save();
+            // The same device cookie is in use on two phones or browsers: end that device's sessions.
+            $slot->forceFill(['session_key' => null])->save();
+            $user->forceFill(['device_flags' => $user->device_flags + 1] + ($slot === $user ? ['session_key' => null] : []))->save();
 
             return $this->kick($request, 'device_cloned', 'This account was opened on another device, so you were signed out. Log in again on your own phone.');
         }

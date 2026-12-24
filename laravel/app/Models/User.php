@@ -73,6 +73,12 @@ class User extends Authenticatable
         return $this->hasMany(Design::class);
     }
 
+    /** Extra devices an admin approved (the first device is on this row). */
+    public function extraDevices(): HasMany
+    {
+        return $this->hasMany(UserDevice::class)->orderBy('id');
+    }
+
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);

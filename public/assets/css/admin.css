@@ -236,15 +236,6 @@ a.stat:hover { transform: translateY(-2px); }
     box-shadow: var(--shadow-lg);
 }
 
-.theme-picker { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.theme-option { position: relative; cursor: pointer; }
-.theme-option input { position: absolute; opacity: 0; }
-.theme-card { display: grid; gap: 8px; padding: 10px; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--surface); font-size: 13px; font-weight: 600; }
-.theme-swatch { height: 46px; border-radius: 9px; }
-.theme-option input:checked + .theme-card { border-color: var(--text); box-shadow: 0 0 0 3px var(--surface-2); }
-.theme-option input:focus-visible + .theme-card { box-shadow: 0 0 0 4px var(--primary-soft); }
-.swatch-blue { background: linear-gradient(135deg, #3A9BF0, #1A7FD8 55%, #1260B5); }
-.swatch-slate { background: linear-gradient(135deg, #5B6670, #414C55 55%, #1A7FD8); }
 
 @media (min-width: 640px) {
     .stat-grid { grid-template-columns: repeat(4, 1fr); }
