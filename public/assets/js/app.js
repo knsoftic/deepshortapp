@@ -549,4 +549,13 @@
         provider.addEventListener('change', hint);
         hint();
     }
+    /* Admin → user: show "how many / of" only for a custom length */
+    $$('[data-timed-form]').forEach((form) => {
+        const length = form.querySelector('[data-timed-length]');
+        const custom = form.querySelector('[data-timed-custom]');
+        if (!length || !custom) return;
+        const sync = () => { custom.hidden = length.value !== 'custom'; };
+        length.addEventListener('change', sync);
+        sync();
+    });
 })();

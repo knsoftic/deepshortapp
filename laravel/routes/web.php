@@ -117,6 +117,7 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::get('/users', 'index')->name('users.index');
         Route::get('/users/{user}', 'show')->name('users.show');
         Route::post('/users/{user}/subscription', 'grant')->name('users.grant');
+        Route::post('/users/{user}/subscription/timed', 'grantTimed')->middleware('throttle:30,1,admin.users.grant-timed')->name('users.grant-timed');
         Route::delete('/users/{user}/subscription', 'cancel')->name('users.cancel');
         Route::post('/users/{user}/device-reset', 'resetDevice')->name('users.device-reset');
         Route::post('/users/{user}/status', 'status')->name('users.status');

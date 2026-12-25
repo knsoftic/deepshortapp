@@ -45,6 +45,51 @@ class Subscriptions
         ]);
     }
 
+    /** Longest timed access an admin can give at once (minutes): one year. */
+    public const MAX_TIMED_MINUTES = 525_600;
+
+    /**
+     * Limited-time access given by an admin: any paid plan for some minutes, hours or days.
+     * Like a payment, time on the same plan is added after the current end.
+     */
+    public static function grantFor(User $user, Plan $plan, int $minutes, ?string $note = null): Subscription
+    {
+        if ($plan->is_free) {
+            throw new InvalidArgumentException('The Free plan is given to everyone and cannot be granted.');
+        }
+        $minutes = max(1, min(self::MAX_TIMED_MINUTES, $minutes));
+        $current = $user->subscriptions()->where('plan_id', $plan->id)->where('status', 'active')->where('ends_at', '>', now())->orderByDesc('ends_at')->first();
+        $start = $current?->ends_at ?? now();
+
+        self::forget();
+
+        return $user->subscriptions()->create([
+            'plan' => $plan->slug,
+            'plan_id' => $plan->id,
+            'starts_at' => $start,
+            'ends_at' => $start->copy()->addMinutes($minutes),
+            'status' => 'active',
+            'note' => mb_substr(trim('Limited access · '.self::lengthLabel($minutes).($note ? ' · '.$note : '')), 0, 255),
+        ]);
+    }
+
+    /** 90 → "1 hour 30 minutes", 1440 → "1 day", 10080 → "1 week". */
+    public static function lengthLabel(int $minutes): string
+    {
+        $plural = fn (int $n, string $word) => $n.' '.$word.($n === 1 ? '' : 's');
+        if ($minutes % 10080 === 0) {
+            return $plural(intdiv($minutes, 10080), 'week');
+        }
+        if ($minutes % 1440 === 0) {
+            return $plural(intdiv($minutes, 1440), 'day');
+        }
+        if ($minutes >= 60) {
+            return trim($plural(intdiv($minutes, 60), 'hour').($minutes % 60 ? ' '.$plural($minutes % 60, 'minute') : ''));
+        }
+
+        return $plural($minutes, 'minute');
+    }
+
     public static function cancel(User $user): int
     {
         self::forget();

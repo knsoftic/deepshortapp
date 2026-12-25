@@ -233,4 +233,40 @@ class PlansAndPaymentsTest extends TestCase
         $this->actingAs($user)->get(route('payments.show', $payment))->assertOk()->assertSee('TID not found');
         $this->assertNull($user->activeSubscription());
     }
+    public function test_an_admin_gives_any_plan_for_a_limited_time(): void
+    {
+        $admin = $this->user('admin');
+        $user = $this->user();
+        $plan = $this->monthly();
+        $paid = $this->template('Gold card');
+        $paid->plans()->sync([$plan->id]);
+
+        $this->actingAs($admin)->post(route('admin.users.grant-timed', $user), ['plan' => $plan->id, 'length' => '60', 'note' => 'trial'])->assertSessionHasNoErrors();
+        $sub = $user->activeSubscription();
+        $this->assertSame($plan->id, $sub->plan_id);
+        $this->assertEqualsWithDelta(60, now()->diffInMinutes($sub->ends_at), 1);
+        $this->assertSame('Limited access · 1 hour · trial', $sub->note);
+        $this->assertTrue(\App\Services\Subscriptions::canUse($user, $paid));
+        $this->assertTrue(\App\Models\UserNotice::where('user_id', $user->id)->where('title', 'Monthly plan unlocked for 1 hour')->exists());
+        $this->actingAs($user)->get('/')->assertSee('1 hour left');
+
+        // When the hour is over the plan is gone by itself
+        $this->travel(61)->minutes();
+        \App\Services\Subscriptions::forget();
+        $this->assertNull($user->fresh()->activeSubscription());
+        $this->assertFalse(\App\Services\Subscriptions::canUse($user->fresh(), $paid));
+        $this->travelBack();
+
+        // Custom length: 3 days; more than a year, a free plan or a non-admin is refused
+        $this->actingAs($admin)->post(route('admin.users.grant-timed', $user), ['plan' => $plan->id, 'length' => 'custom', 'amount' => 3, 'unit' => 'days'])->assertSessionHasNoErrors();
+        $this->assertSame('4 days left', $user->fresh()->activeSubscription()->timeLeft()); // 3 days added after the hour still running
+        $this->actingAs($admin)->post(route('admin.users.grant-timed', $user), ['plan' => $plan->id, 'length' => 'custom', 'amount' => 60, 'unit' => 'weeks'])->assertSessionHasErrors('amount');
+        $free = \App\Models\Plan::where('is_free', true)->first();
+        if ($free) {
+            $this->actingAs($admin)->post(route('admin.users.grant-timed', $user), ['plan' => $free->id, 'length' => '60'])->assertSessionHasErrors('plan');
+        }
+        $this->actingAs($this->user())->post(route('admin.users.grant-timed', $user), ['plan' => $plan->id, 'length' => '60'])->assertNotFound();
+        $this->assertSame('1 hour 30 minutes', \App\Services\Subscriptions::lengthLabel(90));
+        $this->assertSame('2 weeks', \App\Services\Subscriptions::lengthLabel(20160));
+    }
 }

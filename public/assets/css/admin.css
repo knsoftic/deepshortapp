@@ -407,3 +407,7 @@ a.stat:hover { transform: translateY(-2px); }
 .offsite-form { display: grid; gap: 14px; }
 .offsite-lock { display: grid; gap: 10px; margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; }
 .offsite-lock legend { display: flex; align-items: center; gap: 6px; padding: 0 6px; font-weight: 700; }
+
+/* Admin → user: limited-time plan access */
+.timed-access { display: grid; gap: 10px; margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--border); border-radius: 12px; background: var(--surface-2); }
+.timed-title { display: flex; align-items: center; gap: 6px; }

@@ -28,7 +28,7 @@
             <h3 class="card-title"><x-icon name="crown" :size="20" /> Subscription</h3>
             @if ($subscription)
                 <p class="big-line">{{ $subscription->planLabel() }} <span class="pill pill-success">Active</span></p>
-                <p class="muted">Until {{ $subscription->ends_at->format('d M Y') }} · {{ $subscription->daysLeft() }} days left</p>
+                <p class="muted">Until {{ $subscription->ends_at->format($subscription->daysLeft() <= 2 ? 'd M Y, h:i A' : 'd M Y') }} · {{ $subscription->timeLeft() }}</p>
             @else
                 <p class="big-line">No active plan</p>
                 <a class="btn btn-outline" href="{{ route('plans') }}">View plans</a>

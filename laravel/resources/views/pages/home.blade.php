@@ -51,7 +51,7 @@
     @if ($subscription)
         <a class="plan-strip is-active" href="{{ route('plans') }}">
             <x-icon name="crown" :size="18" />
-            <span><strong>{{ $subscription->planLabel() }} plan</strong> · {{ $subscription->daysLeft() }} days left</span>
+            <span><strong>{{ $subscription->planLabel() }} plan</strong> · {{ $subscription->timeLeft() }}</span>
         </a>
     @elseif (! $me->isAdmin())
         <a class="plan-strip" href="{{ route('plans') }}">

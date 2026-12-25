@@ -55,13 +55,41 @@ class UserController extends Controller
     public function grant(Request $request, User $user): RedirectResponse
     {
         $data = $request->validate([
-            'plan' => ['required', Rule::exists('plans', 'id')->where('is_free', false)],
+            'plan' => ['required', Rule::exists('plans', 'id')->where('is_free', 0)],
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
         $subscription = Subscriptions::grant($user, \App\Models\Plan::findOrFail($data['plan']), $data['note'] ?? null);
 
         return back()->with('status', "{$subscription->planLabel()} plan active until {$subscription->ends_at->format('d M Y')}.");
+    }
+
+    /** Any paid plan for a limited time: 1 hour, 1 day, 1 week or a custom length. */
+    public function grantTimed(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate([
+            'plan' => ['required', Rule::exists('plans', 'id')->where('is_free', 0)],
+            'length' => ['required', 'in:60,180,360,720,1440,4320,10080,20160,43200,custom'],
+            'amount' => ['nullable', 'required_if:length,custom', 'integer', 'min:1', 'max:525600'],
+            'unit' => ['nullable', 'required_if:length,custom', 'in:minutes,hours,days,weeks'],
+            'note' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $minutes = $data['length'] === 'custom'
+            ? (int) $data['amount'] * ['minutes' => 1, 'hours' => 60, 'days' => 1440, 'weeks' => 10080][$data['unit']]
+            : (int) $data['length'];
+        if ($minutes > Subscriptions::MAX_TIMED_MINUTES) {
+            return back()->withErrors(['amount' => 'At most one year at a time.'])->withInput();
+        }
+
+        $plan = \App\Models\Plan::findOrFail($data['plan']);
+        $subscription = Subscriptions::grantFor($user, $plan, $minutes, isset($data['note']) ? strip_tags($data['note']) : null);
+        $length = Subscriptions::lengthLabel($minutes);
+
+        \App\Services\Push\Notices::toUser($user, 'plan', "{$plan->name} plan unlocked for {$length}",
+            'You can use its templates until '.$subscription->ends_at->setTimezone('Asia/Karachi')->format('d M, g:i A').' (Pakistan time). Enjoy!', route('templates', [], false));
+
+        return back()->with('status', "{$plan->name} given for {$length}, until ".$subscription->ends_at->setTimezone('Asia/Karachi')->format('d M Y, g:i A').' Pakistan time.');
     }
 
     public function cancel(User $user): RedirectResponse

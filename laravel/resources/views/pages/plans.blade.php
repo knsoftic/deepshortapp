@@ -7,7 +7,7 @@
         @if ($subscription)
             <span class="pill pill-success">Active</span>
             <h2>{{ $subscription->planLabel() }} plan</h2>
-            <p>Valid until <strong>{{ $subscription->ends_at->format('d M Y, h:i A') }}</strong> · {{ $subscription->daysLeft() }} days left</p>
+            <p>Valid until <strong>{{ $subscription->ends_at->format('d M Y, h:i A') }}</strong> · {{ $subscription->timeLeft() }}</p>
         @else
             <span class="pill">{{ $freePlan?->name ?? 'Free' }}</span>
             <h2>You are on the free plan</h2>

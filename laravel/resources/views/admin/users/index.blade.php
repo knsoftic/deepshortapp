@@ -55,7 +55,7 @@
                             <td>
                                 @if ($plan)
                                     <span class="pill pill-success">{{ $plan->planLabel() }}</span>
-                                    <small class="muted">{{ $plan->daysLeft() }}d left</small>
+                                    <small class="muted">{{ $plan->timeLeftShort() }}</small>
                                 @else
                                     <span class="pill">Free</span>
                                 @endif

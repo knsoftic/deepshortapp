@@ -27,7 +27,7 @@
                     @if ($subscription)
                         <div class="plan-strip is-active">
                             <x-icon name="check" :size="20" />
-                            <span><strong>{{ $subscription->planLabel() }}</strong> until {{ $subscription->ends_at->format('d M Y, h:i A') }} · {{ $subscription->daysLeft() }} days left</span>
+                            <span><strong>{{ $subscription->planLabel() }}</strong> until {{ $subscription->ends_at->format('d M Y, h:i A') }} · {{ $subscription->timeLeft() }}</span>
                         </div>
                     @else
                         <div class="plan-strip"><x-icon name="alert" :size="20" /> <span>Free plan only.</span></div>
@@ -44,6 +44,43 @@
                             @endforeach
                         </div>
                     </form>
+                    <form class="timed-access" method="POST" action="{{ route('admin.users.grant-timed', $user) }}" data-timed-form>
+                        @csrf
+                        <strong class="timed-title"><x-icon name="clock" :size="16" /> Limited-time access</strong>
+                        <div class="form-grid">
+                            <label class="setting">
+                                <span class="setting-label">Plan</span>
+                                <select class="select" name="plan" required>
+                                    @foreach ($plans as $plan)
+                                        <option value="{{ $plan->id }}" @selected((int) old('plan') === $plan->id)>{{ $plan->name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label class="setting">
+                                <span class="setting-label">For</span>
+                                <select class="select" name="length" data-timed-length>
+                                    @foreach (['60' => '1 hour', '180' => '3 hours', '360' => '6 hours', '720' => '12 hours', '1440' => '1 day', '4320' => '3 days', '10080' => '1 week', '20160' => '2 weeks', '43200' => '30 days', 'custom' => 'Other…'] as $value => $label)
+                                        <option value="{{ $value }}" @selected(old('length', '1440') === (string) $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        </div>
+                        <div class="form-grid" data-timed-custom @if (old('length') !== 'custom') hidden @endif>
+                            <label class="setting"><span class="setting-label">How many</span><input class="input" type="number" name="amount" min="1" max="525600" value="{{ old('amount', 2) }}" inputmode="numeric"></label>
+                            <label class="setting"><span class="setting-label">Of</span>
+                                <select class="select" name="unit">
+                                    @foreach (['minutes' => 'Minutes', 'hours' => 'Hours', 'days' => 'Days', 'weeks' => 'Weeks'] as $value => $label)
+                                        <option value="{{ $value }}" @selected(old('unit', 'hours') === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        </div>
+                        @error('amount')<p class="field-error">{{ $message }}</p>@enderror
+                        <input class="input" name="note" maxlength="120" placeholder="Reason (optional), e.g. trial, support" aria-label="Reason">
+                        <div><button class="btn btn-soft btn-sm" type="submit"><x-icon name="clock" :size="16" /> Give access</button></div>
+                        <small class="muted">Starts now and ends by itself. The user gets a notification. Time on the same plan is added after its current end.</small>
+                    </form>
+
                     @if ($subscription)
                         <form method="POST" action="{{ route('admin.users.cancel', $user) }}" data-confirm="Cancel this user's plan now?">
                             @csrf @method('DELETE')
@@ -57,7 +94,7 @@
                                 <li>
                                     <span class="grow">
                                         <strong>{{ $item->planLabel() }}</strong>
-                                        <small>{{ $item->starts_at->format('d M Y') }} → {{ $item->ends_at->format('d M Y') }}@if ($item->note) · {{ $item->note }}@endif</small>
+                                        <small>{{ $item->starts_at->format($item->starts_at->diffInHours($item->ends_at) < 72 ? 'd M Y, h:i A' : 'd M Y') }} → {{ $item->ends_at->format($item->starts_at->diffInHours($item->ends_at) < 72 ? 'd M Y, h:i A' : 'd M Y') }}@if ($item->note) · {{ $item->note }}@endif</small>
                                     </span>
                                     <span class="pill {{ $item->status === 'active' && $item->ends_at->isFuture() ? 'pill-success' : '' }}">{{ $item->status === 'active' && $item->ends_at->isPast() ? 'ended' : $item->status }}</span>
                                 </li>
