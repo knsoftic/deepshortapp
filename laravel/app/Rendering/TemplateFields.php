@@ -27,13 +27,14 @@ class TemplateFields
         'time' => 'Time',
         'select' => 'Choice (pick from a list)',
         'random_number' => 'Random number (from – to)',
+        'random_time' => 'Random time (from – to)',
         'random_name' => 'Random name',
         'random_pick' => 'Random pick from my list',
         'image' => 'Photo / image',
     ];
 
     /** Types filled with a fresh random value for every user (they can roll again or type their own). */
-    public const RANDOM = ['random_number', 'random_name', 'random_pick'];
+    public const RANDOM = ['random_number', 'random_name', 'random_pick', 'random_time'];
 
     /** PHP time formats for time inputs (label shows an example). */
     public const TIME_FORMATS = [
@@ -90,7 +91,7 @@ class TemplateFields
                 'required' => filter_var($raw['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'format' => match ($type) {
                     'date' => array_key_exists($raw['format'] ?? '', self::DATE_FORMATS) ? $raw['format'] : 'd M Y',
-                    'time' => array_key_exists($raw['format'] ?? '', self::TIME_FORMATS) ? $raw['format'] : 'h:i A',
+                    'time', 'random_time' => array_key_exists($raw['format'] ?? '', self::TIME_FORMATS) ? $raw['format'] : 'h:i A',
                     default => 'd M Y',
                 },
             ];
@@ -110,6 +111,16 @@ class TemplateFields
             }
             if ($type === 'select' || $type === 'random_pick') {
                 $field['options'] = self::options($raw['options'] ?? []);
+            }
+            if ($type === 'random_time') {
+                // Range like 09:10 – 09:50 (24-hour). A reversed range is swapped.
+                $from = self::time((string) ($raw['time_from'] ?? '')) ? (string) $raw['time_from'] : '09:00';
+                $to = self::time((string) ($raw['time_to'] ?? '')) ? (string) $raw['time_to'] : '18:00';
+                $field['time_from'] = min($from, $to);
+                $field['time_to'] = max($from, $to);
+                if ($field['default'] !== '' && ! self::time($field['default'])) {
+                    $field['default'] = '';
+                }
             }
             if ($type === 'random_name') {
                 $field['names'] = array_key_exists($raw['names'] ?? '', RandomNames::LISTS) ? $raw['names'] : 'pk_any';
@@ -203,6 +214,10 @@ class TemplateFields
                 $n = random_int((int) ceil($field['from'] * $scale), max((int) ceil($field['from'] * $scale), (int) floor($field['to'] * $scale))) / $scale;
 
                 return number_format($n, max(0, $field['decimals'] ?? 0), '.', '');
+            case 'random_time':
+                $minute = random_int(self::minutes($field['time_from']), max(self::minutes($field['time_from']), self::minutes($field['time_to'])));
+
+                return sprintf('%02d:%02d', intdiv($minute, 60), $minute % 60);
             case 'random_name':
                 return RandomNames::pick($field['names'] ?? 'pk_any', $field['style'] ?? 'full');
             case 'random_pick':
@@ -222,6 +237,11 @@ class TemplateFields
             'random_name' => RandomNames::sample($field['names'], $field['style']),
             'random_pick', 'select' => $field['options'][0] ?? '',
             'time' => '21:45',
+            'random_time' => (function () use ($field) {
+                $mid = intdiv(self::minutes($field['time_from']) + self::minutes($field['time_to']), 2);
+
+                return sprintf('%02d:%02d', intdiv($mid, 60), $mid % 60);
+            })(),
             default => '',
         };
     }
@@ -251,6 +271,11 @@ class TemplateFields
             'url' => preg_match('~^(https?://)?[a-z0-9.-]+\.[a-z]{2,}(/\S*)?$~i', $value) ? null : "{$label} must be a website address.",
             'date' => self::date($value) ? null : "{$label} must be a date.",
             'time' => self::time($value) ? null : "{$label} must be a time.",
+            'random_time' => ! self::time($value)
+                ? "{$label} must be a time."
+                : ($value < $field['time_from'] || $value > $field['time_to']
+                    ? "{$label} must be between ".self::showTime($field['time_from'], $field['format']).' and '.self::showTime($field['time_to'], $field['format']).'.'
+                    : null),
             'select', 'random_pick' => ! ($field['options'] ?? []) || in_array($value, $field['options'], true) ? null : "{$label}: choose one of the options.",
             'random_number' => self::number($value) === null
                 ? "{$label} must be a number."
@@ -267,7 +292,7 @@ class TemplateFields
         if ($field['type'] === 'date' && $value !== '' && ($date = self::date($value))) {
             return $date->format($field['format']);
         }
-        if ($field['type'] === 'time' && $value !== '' && ($time = self::time($value))) {
+        if (($field['type'] === 'time' || $field['type'] === 'random_time') && $value !== '' && ($time = self::time($value))) {
             return $time->format($field['format']);
         }
         if (($field['type'] === 'number' || $field['type'] === 'random_number') && $value !== '' && self::number($value) !== null) {
@@ -327,6 +352,18 @@ class TemplateFields
         }
 
         return array_slice($out, 0, self::MAX_OPTIONS);
+    }
+
+    /** "21:45" in the input's format, e.g. "09:45 PM" (for hints and messages). */
+    public static function showTime(string $value, string $format): string
+    {
+        return ($time = self::time($value)) ? $time->format($format) : $value;
+    }
+
+    /** "09:10" → 550 */
+    private static function minutes(string $value): int
+    {
+        return self::time($value) ? (int) substr($value, 0, 2) * 60 + (int) substr($value, 3, 2) : 0;
     }
 
     private static function time(string $value): ?Carbon

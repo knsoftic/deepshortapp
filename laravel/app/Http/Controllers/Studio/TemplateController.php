@@ -66,6 +66,7 @@ class TemplateController extends Controller
             // Bigger exports come with a plan; watermarked images are 1x only
             'scales' => $entitled ? TemplateRenderer::scalesFor($active->design()) : [1],
             'livePreview' => self::livePreview($request->user()),
+            'showOptions' => self::optionsOn($request->user(), $active->inputs()),
         ]);
     }
 
@@ -80,17 +81,8 @@ class TemplateController extends Controller
         abort_unless(self::livePreview($user), 404);
         $template = $this->liveTemplate($slug, $user);
 
-        if (! $user->isAdmin()) {
-            $key = 'previews:'.$user->id.':'.now()->format('Ymd');
-            Cache::add($key, 0, now()->endOfDay());
-            $count = (int) Cache::increment($key);
-            if ($count > self::PREVIEWS_PER_DAY) {
-                if ($count === self::PREVIEWS_PER_DAY + 1) {
-                    AdminAlerts::send('security', 'Unusual preview use', "{$user->name} made more than ".self::PREVIEWS_PER_DAY.' previews today. Their previews are paused until tomorrow.', route('admin.users.show', $user, false));
-                }
-
-                return response()->json(['message' => 'Preview limit for today reached. Press Generate to make your image.'], 429);
-            }
+        if (! self::takePreviews($user, 1)) {
+            return response()->json(['message' => 'Preview limit for today reached. Press Generate to make your image.'], 429);
         }
 
         [$values, $photos] = $this->inputs($request, $template, false);
@@ -105,6 +97,82 @@ class TemplateController extends Controller
             'Cache-Control' => 'no-store, private, max-age=0',
             'X-Robots-Tag' => 'noindex, noimageindex',
         ]);
+    }
+
+    /**
+     * "Show options": the same design drawn several times with new random values, so the user
+     * can pick the one that looks best. Small, watermarked previews only (like the live preview);
+     * the user then presses Generate for the one real image. Counts toward the daily preview limit.
+     */
+    public function options(Request $request, string $slug, TemplateRenderer $renderer): JsonResponse
+    {
+        $user = $request->user();
+        $template = $this->liveTemplate($slug, $user);
+        $fields = $template->inputs();
+        abort_unless(self::optionsOn($user, $fields), 404);
+
+        if (! self::takePreviews($user, self::OPTIONS)) {
+            return response()->json(['message' => 'Preview limit for today reached. Press Generate to make your image.'], 429);
+        }
+
+        $input = (array) $request->input('values', []);
+        $tokens = (array) $request->input('photos', []);
+        $design = $template->design();
+        $options = [];
+        for ($i = 0; $i < self::OPTIONS; $i++) {
+            $rolled = [];
+            foreach ($fields as $field) {
+                if (in_array($field['type'], TemplateFields::RANDOM, true)) {
+                    $rolled[$field['key']] = TemplateFields::random($field);
+                }
+            }
+            [$values, $photos] = TemplateFields::resolve($fields, $rolled + $input, $tokens, $user, false);
+            $image = $renderer->render($design, $values, $photos, [
+                'placeholders' => true,
+                'watermark' => true,
+                'watermark_tag' => self::tag($user),
+            ]);
+            $options[] = [
+                'values' => $rolled,
+                'image' => 'data:image/jpeg;base64,'.base64_encode($renderer->encode($renderer->scaleTo($image, 420), 'jpg', 66)),
+            ];
+            unset($image);
+        }
+
+        return response()->json(['options' => $options], 200, [
+            'Cache-Control' => 'no-store, private, max-age=0',
+            'X-Robots-Tag' => 'noindex, noimageindex',
+        ]);
+    }
+
+    /** How many versions one "Show options" press draws. */
+    public const OPTIONS = 6;
+
+    /** Whether this template page gets the "Show options" button (needs a random input). */
+    public static function optionsOn(User $user, array $fields): bool
+    {
+        $random = collect($fields)->contains(fn ($f) => in_array($f['type'], TemplateFields::RANDOM, true));
+
+        return $random && ($user->isAdmin() || (string) Settings::get('studio.options') === '1');
+    }
+
+    /** Count previews toward the daily limit; false once it is used up. Admins are not limited. */
+    private static function takePreviews(User $user, int $count): bool
+    {
+        if ($user->isAdmin()) {
+            return true;
+        }
+        $key = 'previews:'.$user->id.':'.now()->format('Ymd');
+        Cache::add($key, 0, now()->endOfDay());
+        $total = (int) Cache::increment($key, $count);
+        if ($total <= self::PREVIEWS_PER_DAY) {
+            return true;
+        }
+        if ($total - $count <= self::PREVIEWS_PER_DAY) {
+            AdminAlerts::send('security', 'Unusual preview use', "{$user->name} made more than ".self::PREVIEWS_PER_DAY.' previews today. Their previews are paused until tomorrow.', route('admin.users.show', $user, false));
+        }
+
+        return false;
     }
 
     /** Previews one user can make in a day before they are paused (normal use is far less). */

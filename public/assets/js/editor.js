@@ -1174,13 +1174,14 @@
     const SAMPLE = {
         text: 'Ali Khan', multiline: 'House 12, Street 4\nLahore', number: '100', phone: '+92 300 1234567',
         email: 'name@example.com', date: new Date().toISOString().slice(0, 10), url: 'www.example.com', image: '',
-        time: '21:45', select: '', random_number: '', random_name: '', random_pick: '',
+        time: '21:45', select: '', random_number: '', random_name: '', random_pick: '', random_time: '',
     };
     const PRESETS = [
         ['Name', 'text', 'Name'], ['Phone', 'phone', 'Phone'], ['Address', 'multiline', 'Address'],
         ['Date', 'date', 'Date'], ['Time', 'time', 'Time'], ['Email', 'email', 'Email'], ['Photo', 'image', 'Photo'],
         ['Choice list', 'select', 'Choice'], ['Random number', 'random_number', 'Number'],
         ['Random name', 'random_name', 'Name'], ['Random pick', 'random_pick', 'Pick'],
+        ['Random time', 'random_time', 'Time'],
     ];
     /** Extra settings a new input of this type starts with */
     const EXTRAS = {
@@ -1190,8 +1191,9 @@
         random_pick: () => ({ options: ['Option 1', 'Option 2', 'Option 3'] }),
         random_name: () => ({ names: 'pk_any', style: 'full' }),
         time: () => ({ format: 'h:i A' }),
+        random_time: () => ({ format: 'h:i A', time_from: '09:00', time_to: '18:00' }),
     };
-    const RANDOM_TYPES = ['random_number', 'random_name', 'random_pick'];
+    const RANDOM_TYPES = ['random_number', 'random_name', 'random_pick', 'random_time'];
     const keyFrom = (label) => (label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'n$1') || 'input').slice(0, 20);
     const usage = (key) => state.layers.filter((l) => (l.type === 'text' && new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`).test(l.text || '')) || l.bind === key);
 
@@ -1256,7 +1258,7 @@
                 if (f.type === 'image') { f.default = ''; state.layers.forEach((l) => { if (l.type === 'text') l.text = (l.text || '').replace(new RegExp(`\\{\\{\\s*${f.key}\\s*\\}\\}`, 'g'), ''); }); }
                 if (wasImage && f.type !== 'image') { state.layers.forEach((l) => { if (l.bind === f.key) l.bind = ''; }); f.default = SAMPLE[f.type] ?? ''; }
                 if (f.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(f.default)) f.default = SAMPLE.date;
-                if (EXTRAS[f.type]) { const extra = EXTRAS[f.type](); Object.keys(extra).forEach((k) => { if (f[k] === undefined || (k === 'format' && f.type === 'time' && !cfg.timeFormats[f.format])) f[k] = extra[k]; }); }
+                if (EXTRAS[f.type]) { const extra = EXTRAS[f.type](); Object.keys(extra).forEach((k) => { if (f[k] === undefined || (k === 'format' && (f.type === 'time' || f.type === 'random_time') && !cfg.timeFormats[f.format])) f[k] = extra[k]; }); }
                 if (f.type === 'time' && !/^\d{2}:\d{2}$/.test(f.default)) f.default = SAMPLE.time;
                 if (RANDOM_TYPES.includes(f.type) || f.type === 'select') f.default = '';
                 changed(true);
@@ -1311,6 +1313,21 @@
                 if (f.type === 'random_pick') rows.push(h('p', { class: 'ed-hint' }, 'Every user gets one of these at random. They can roll again or choose another from the list.'));
                 rows.push(field('Options (one per line, up to 50)', area));
             }
+            if (f.type === 'random_time') {
+                const timeIn = (prop) => {
+                    const el = h('input', { class: 'ed-input', type: 'time' });
+                    el.value = f[prop] || '';
+                    el.addEventListener('change', () => {
+                        if (!/^\d{2}:\d{2}$/.test(el.value)) { el.value = f[prop]; return; }
+                        f[prop] = el.value;
+                        if (f.time_from > f.time_to) [f.time_from, f.time_to] = [f.time_to, f.time_from];
+                        changed(true);
+                    });
+                    return el;
+                };
+                rows.push(h('p', { class: 'ed-hint' }, 'Every user gets a random time in this range (for example 9:10 to 9:50). They can roll again or set their own (it must stay inside the range).'));
+                rows.push(row(field('From', timeIn('time_from')), field('To', timeIn('time_to'))));
+            }
             if (f.type === 'random_name') {
                 rows.push(h('p', { class: 'ed-hint' }, 'Every user gets a random name. They can roll again or type their own.'));
                 rows.push(row(field('Names from', pick('names', cfg.nameLists, 'pk_any')), field('Show', pick('style', cfg.nameStyles, 'full'))));
@@ -1318,18 +1335,18 @@
 
             if (f.type !== 'image') {
                 const def = f.type === 'date' ? inp('default', { type: 'date' })
-                    : f.type === 'time' ? inp('default', { type: 'time' })
+                    : (f.type === 'time' || f.type === 'random_time') ? inp('default', { type: 'time' })
                     : inp('default', { maxlength: f.type === 'multiline' ? 500 : 200 }, f.type === 'multiline');
                 rows.push(field(RANDOM_TYPES.includes(f.type) ? 'Sample for the admin preview (users get random ones)' : 'Sample / pre-filled value', def));
-                if (!['select', 'random_pick', 'time', 'date'].includes(f.type)) rows.push(field('Placeholder (hint in the empty box)', inp('placeholder', { maxlength: 80 })));
+                if (!['select', 'random_pick', 'time', 'random_time', 'date'].includes(f.type)) rows.push(field('Placeholder (hint in the empty box)', inp('placeholder', { maxlength: 80 })));
                 if (f.type === 'date') rows.push(field('Shown as', pick('format', cfg.dateFormats, 'd M Y')));
-                if (f.type === 'time') rows.push(field('Shown as', pick('format', cfg.timeFormats, 'h:i A')));
+                if (f.type === 'time' || f.type === 'random_time') rows.push(field('Shown as', pick('format', cfg.timeFormats, 'h:i A')));
             }
             const req = h('input', { type: 'checkbox' });
             req.checked = !!f.required;
             req.addEventListener('change', () => { f.required = req.checked; changed(); });
             rows.push(row(
-                !['image', 'date', 'time', 'select', 'random_pick'].includes(f.type) ? field('Max letters', inp('max', { type: 'number', min: 1, max: 500 })) : null,
+                !['image', 'date', 'time', 'random_time', 'select', 'random_pick'].includes(f.type) ? field('Max letters', inp('max', { type: 'number', min: 1, max: 500 })) : null,
                 h('label', { class: 'ed-toggle' }, req, h('span', { class: 'ed-toggle-track' }), 'Required'),
             ));
 

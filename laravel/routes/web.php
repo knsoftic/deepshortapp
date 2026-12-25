@@ -74,6 +74,7 @@ Route::middleware(['auth', 'device.session'])->group(function () {
     Route::get('/templates', [TemplateController::class, 'index'])->name('templates');
     Route::get('/t/{slug}', [TemplateController::class, 'show'])->name('studio.show');
     Route::post('/t/{slug}/preview', [TemplateController::class, 'preview'])->middleware('throttle:60,1,studio.preview')->name('studio.preview');
+    Route::post('/t/{slug}/options', [TemplateController::class, 'options'])->middleware('throttle:10,1,studio.options')->name('studio.options');
     Route::post('/t/{slug}/generate', [TemplateController::class, 'generate'])->middleware('throttle:12,1,studio.generate')->name('studio.generate');
     Route::post('/photos', [TemplateController::class, 'photo'])->middleware('throttle:20,1,studio.photo')->name('studio.photo');
     Route::get('/category-images/{category}', \App\Http\Controllers\CategoryImageController::class)->middleware('throttle:300,1,category.image')->name('category.image');

@@ -69,6 +69,7 @@ class Settings
             'templates.note' => ['Templates page note', 'text', 'Designs are rendered on our server, so you always get a clean HD image.', ''],
             'templates.empty' => ['When no templates', 'text', 'No templates here yet. New designs are added regularly.', ''],
             'studio.live_preview' => ['Live preview while typing', 'toggle', '0', 'Off (safest): users see a watermarked sample picture, and their own image appears in its place after they press Generate. On: users also see a small preview with a watermark and their user ID while they type. Admins always see the preview.'],
+            'studio.options' => ['"Show options" button', 'toggle', '1', 'On: templates with random inputs (numbers, names, times, picks) get a "Show 6 options" button. Users see 6 small watermarked previews with different random values and tap the one they like, then press Generate. Each set counts as 6 previews toward the daily preview limit.'],
             'studio.free_note' => ['Free plan note', 'text', 'Free plan images have a watermark. Subscribe to remove it.', 'Shown on the template page.'],
             'studio.generate' => ['Generate button', 'text', 'Generate image', ''],
             'designs.empty_title' => ['My Designs — empty heading', 'text', 'No designs yet', ''],

@@ -12,7 +12,8 @@
         'generate' => route('studio.generate', $active->slug),
         'photo' => route('studio.photo'),
         'remember' => 'ds-studio-'.$root->id,
-    ] + ($livePreview ? ['preview' => route('studio.preview', $active->slug)] : []);
+    ] + ($livePreview ? ['preview' => route('studio.preview', $active->slug)] : [])
+      + ($showOptions ? ['options' => route('studio.options', $active->slug)] : []);
 @endphp
 
 @section('content')
@@ -94,12 +95,13 @@
                                     'phone' => ['tel', 'tel', 'tel'],
                                     'email' => ['email', 'email', 'email'],
                                     'date' => ['date', null, 'off'],
-                                    'time' => ['time', null, 'off'],
+                                    'time', 'random_time' => ['time', null, 'off'],
                                     'url' => ['text', 'url', 'url'],
                                     default => ['text', null, 'off'],
                                 };
                                 $dice = match ($field['type']) {
                                     'random_number' => ['data-dice' => 'number', 'data-from' => $field['from'], 'data-to' => $field['to'], 'data-decimals' => $field['decimals']],
+                                    'random_time' => ['data-dice' => 'time', 'data-from' => $field['time_from'], 'data-to' => $field['time_to']],
                                     'random_name' => ['data-dice' => 'name', 'data-names' => json_encode(\App\Rendering\RandomNames::many($field['names'], $field['style']))],
                                     default => null,
                                 };
@@ -111,6 +113,7 @@
                                     <button class="field-dice" type="button" @foreach ($dice as $attr => $val) {{ $attr }}="{{ $val }}" @endforeach title="Roll a new random value" aria-label="Roll a new random value"><x-icon name="refresh" :size="18" /></button>
                                 @endif
                             </div>
+                            @if ($field['type'] === 'random_time')<p class="field-hint">Random time from {{ \App\Rendering\TemplateFields::showTime($field['time_from'], $field['format']) }} to {{ \App\Rendering\TemplateFields::showTime($field['time_to'], $field['format']) }} — tap the arrows for a new one, or set your own.</p>@endif
                             @if ($field['type'] === 'random_number')<p class="field-hint">Random from {{ number_format($field['from'], max(0, $field['decimals'])) }} to {{ number_format($field['to'], max(0, $field['decimals'])) }} — tap the arrows for a new one, or type your own.</p>@endif
                         @endif
                         <p class="field-error" data-error hidden></p>
@@ -157,6 +160,13 @@
                     </a>
                 @endif
 
+                @if ($showOptions)
+                    <div class="options-cta">
+                        <button type="button" class="btn btn-outline btn-block" data-options><x-icon name="grid" :size="18" /> <span>Show 6 options</span></button>
+                        <small class="muted">Some values look better than others. See 6 versions with different random values and tap the one you like.</small>
+                    </div>
+                @endif
+
                 <p class="field-error" data-form-error hidden></p>
                 @if ($canUse)
                     <button type="submit" class="btn btn-primary btn-block" data-generate>
@@ -175,6 +185,22 @@
             </div>
         </section>
     </div>
+
+    @if ($showOptions)
+        <dialog class="options-dialog" data-options-sheet aria-labelledby="options-title">
+            <header class="options-head">
+                <div>
+                    <h3 id="options-title">Pick the one you like</h3>
+                    <small class="muted">Small watermarked previews. Tap one to use its values, then press Generate.</small>
+                </div>
+                <button type="button" class="icon-btn" data-options-close aria-label="Close"><x-icon name="x" :size="20" /></button>
+            </header>
+            <div class="options-grid" data-options-grid></div>
+            <footer class="options-foot">
+                <button type="button" class="btn btn-outline" data-options-more><x-icon name="refresh" :size="18" /> <span>Show 6 more</span></button>
+            </footer>
+        </dialog>
+    @endif
 
     <script type="application/json" id="studio-config">@json($config)</script>
 @endsection

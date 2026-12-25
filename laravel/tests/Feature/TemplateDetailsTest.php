@@ -215,4 +215,49 @@ class TemplateDetailsTest extends TestCase
         $this->actingAs($user->fresh())->get('/')->assertSee('data-skin="emerald"', false);
         $this->actingAs($user)->put(route('account.theme'), ['theme' => 'rose'])->assertNotFound();
     }
+    public function test_random_time_stays_in_its_range_and_options_show_six_picks(): void
+    {
+        [$at] = TemplateFields::clean([['key' => 'at', 'label' => 'Time', 'type' => 'random_time', 'time_from' => '09:50', 'time_to' => '09:10', 'format' => 'g:i A']]);
+        $this->assertSame(['09:10', '09:50'], [$at['time_from'], $at['time_to']], 'a reversed range is swapped');
+        for ($i = 0; $i < 30; $i++) {
+            $value = TemplateFields::initial($at);
+            $this->assertMatchesRegularExpression('/^09:(1\d|[2-4]\d|50)$/', $value);
+        }
+        $user = $this->user('user');
+        [$values] = TemplateFields::resolve([$at], ['at' => '09:25'], [], $user, true);
+        $this->assertSame(['at' => '9:25 AM'], $values);
+        try {
+            TemplateFields::resolve([$at], ['at' => '10:00'], [], $user, true);
+            $this->fail('a time outside the range must be refused');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertArrayHasKey('values.at', $e->errors());
+        }
+
+        $template = Template::create(['name' => 'Clock', 'slug' => 'clock', 'width' => 200, 'height' => 200, 'status' => 'published', 'layers' => [],
+            'fields' => TemplateFields::clean([
+                ['key' => 'at', 'label' => 'Time', 'type' => 'random_time', 'time_from' => '09:10', 'time_to' => '09:50'],
+                ['key' => 'name', 'label' => 'Name', 'type' => 'text'],
+            ])]);
+        $template->plans()->sync(Plan::pluck('id'));
+
+        $this->actingAs($user)->get(route('studio.show', $template->slug))->assertOk()
+            ->assertSee('data-dice="time"', false)->assertSee('data-options', false)->assertSee('Show 6 options');
+
+        $json = $this->actingAs($user)->postJson(route('studio.options', $template->slug), ['values' => ['name' => 'Ali', 'at' => '09:30']])->assertOk()->json('options');
+        $this->assertCount(6, $json);
+        foreach ($json as $option) {
+            $this->assertStringStartsWith('data:image/jpeg;base64,', $option['image']);
+            $this->assertSame(['at'], array_keys($option['values']), 'only random inputs change');
+            $this->assertTrue($option['values']['at'] >= '09:10' && $option['values']['at'] <= '09:50');
+        }
+
+        // A template without random inputs has no options; the admin can switch the button off
+        $plain = Template::create(['name' => 'Plain', 'slug' => 'plain', 'width' => 200, 'height' => 200, 'status' => 'published', 'layers' => [],
+            'fields' => TemplateFields::clean([['key' => 'name', 'label' => 'Name', 'type' => 'text']])]);
+        $plain->plans()->sync(Plan::pluck('id'));
+        $this->actingAs($user)->postJson(route('studio.options', $plain->slug))->assertNotFound();
+        \App\Support\Settings::save(['studio.options' => '0']);
+        $this->actingAs($user)->get(route('studio.show', $template->slug))->assertOk()->assertDontSee('Show 6 options');
+        $this->actingAs($user)->postJson(route('studio.options', $template->slug))->assertNotFound();
+    }
 }

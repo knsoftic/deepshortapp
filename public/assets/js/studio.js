@@ -73,6 +73,12 @@
         } else if (dice.dataset.dice === 'name') {
             const names = JSON.parse(dice.dataset.names || '[]').filter((n) => n !== el.value);
             if (names.length) el.value = names[Math.floor(rand(names.length))];
+        } else if (dice.dataset.dice === 'time') {
+            const mins = (t) => { const [hh, mm] = String(t || '').split(':').map(Number); return (hh || 0) * 60 + (mm || 0); };
+            const lo = mins(dice.dataset.from), hi = Math.max(lo, mins(dice.dataset.to));
+            let m = lo + Math.floor(rand(hi - lo + 1));
+            if (hi > lo && m === mins(el.value)) m = lo + ((m - lo + 1) % (hi - lo + 1));
+            el.value = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
         } else if (dice.dataset.dice === 'pick') {
             const options = [...el.options].filter((o) => o.value !== '' && o.value !== el.value);
             if (options.length) el.value = options[Math.floor(rand(options.length))].value;
@@ -180,4 +186,85 @@
         }
     });
 
+    /* 6. Show options: the design drawn 6 times with new random values; tap one to use it --- */
+    const optionsBtn = $('[data-options]');
+    const sheet = $('[data-options-sheet]');
+    if (optionsBtn && sheet && cfg.options) {
+        const grid = $('[data-options-grid]', sheet);
+        const more = $('[data-options-more]', sheet);
+        let loading = false;
+
+        const open = () => { if (!sheet.open) { if (sheet.showModal) sheet.showModal(); else sheet.setAttribute('open', ''); } };
+        const close = () => { if (sheet.close) sheet.close(); else sheet.removeAttribute('open'); };
+        const placeholders = () => Array.from({ length: 6 }, () => {
+            const tile = document.createElement('div');
+            tile.className = 'option-tile is-loading';
+            const spin = document.createElement('span');
+            spin.className = 'spinner';
+            tile.append(spin);
+            return tile;
+        });
+
+        const use = (option) => {
+            Object.entries(option.values || {}).forEach(([key, value]) => {
+                const el = form.elements.namedItem(`values[${key}]`);
+                if (!el || typeof value !== 'string') return;
+                el.value = value;
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+            // When the picture area is not live, show the chosen (watermarked) version there
+            if (!$('[data-busy]') && stage && /^data:image\/jpeg;base64,/.test(option.image)) {
+                stage.src = option.image;
+                const note = $('[data-sample-note]');
+                if (note) note.hidden = true;
+            }
+            close();
+            optionsBtn.focus();
+        };
+
+        const load = async () => {
+            if (loading) return;
+            loading = true;
+            more.disabled = true;
+            optionsBtn.disabled = true;
+            showError('');
+            grid.replaceChildren(...placeholders());
+            open();
+            try {
+                const response = await post(cfg.options, new FormData(form));
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.message || failText(response.status));
+                const items = Array.isArray(data.options) ? data.options : [];
+                grid.replaceChildren(...items.map((option, i) => {
+                    const tile = document.createElement('button');
+                    tile.type = 'button';
+                    tile.className = 'option-tile';
+                    tile.setAttribute('aria-label', `Use option ${i + 1}`);
+                    const img = document.createElement('img');
+                    img.alt = `Option ${i + 1}`;
+                    img.draggable = false;
+                    if (/^data:image\/jpeg;base64,/.test(option.image || '')) img.src = option.image;
+                    const num = document.createElement('span');
+                    num.className = 'option-num';
+                    num.textContent = String(i + 1);
+                    tile.append(img, num);
+                    tile.addEventListener('click', () => use(option));
+                    return tile;
+                }));
+            } catch (error) {
+                close();
+                showError(error.message);
+            } finally {
+                loading = false;
+                more.disabled = false;
+                optionsBtn.disabled = false;
+            }
+        };
+
+        optionsBtn.addEventListener('click', load);
+        more.addEventListener('click', load);
+        sheet.addEventListener('click', (event) => {
+            if (event.target === sheet || event.target.closest('[data-options-close]')) close();
+        });
+    }
 })();
