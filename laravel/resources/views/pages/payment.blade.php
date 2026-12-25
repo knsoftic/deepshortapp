@@ -14,8 +14,8 @@
         <h2>{{ $payment->statusLabel() }}</h2>
         <p class="muted">
             @switch($payment->status)
-                @case('paid') Your {{ $payment->plan_name }} plan is active{{ $payment->subscription ? ' until '.$payment->subscription->ends_at->format('d M Y') : '' }}. @break
-                @case('review') We are checking your payment. Your plan starts as soon as it is approved. @break
+                @case('paid') @if ($payment->isDeviceTransfer()) Device transfer paid. Your account was moved to the new device. @else Your {{ $payment->plan_name }} plan is active{{ $payment->subscription ? ' until '.$payment->subscription->ends_at->format('d M Y') : '' }}. @endif @break
+                @case('review') We are checking your payment. {{ $payment->isDeviceTransfer() ? 'Your account moves to the new device as soon as it is approved.' : 'Your plan starts as soon as it is approved.' }} @break
                 @case('pending') Finish paying on the payment page, then come back here. @break
                 @default {{ $payment->admin_note ?: 'This payment did not go through.' }}
             @endswitch

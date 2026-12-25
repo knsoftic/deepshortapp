@@ -633,3 +633,5 @@ textarea.ed-input { height: auto; padding: 7px 8px; resize: vertical; line-heigh
 @media (pointer: coarse) {
     .ed-input, .ed-name, .ed-family select, .ed-picker-tools .input { font-size: 16px; }
 }
+
+.ed-icon-btn.ed-danger:hover { color: #E5484D; background: rgba(229, 72, 77, 0.12); }

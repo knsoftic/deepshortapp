@@ -38,7 +38,7 @@
     /* 2. Remember values while switching styles / reloading ------------------- */
     const remember = () => {
         const data = {};
-        $$('input[name^="values["], textarea[name^="values["], input[data-photo-token]', form).forEach((el) => { data[el.name] = el.value; });
+        $$('input[name^="values["], textarea[name^="values["], select[name^="values["], input[data-photo-token]', form).forEach((el) => { data[el.name] = el.value; });
         try { sessionStorage.setItem(cfg.remember, JSON.stringify(data)); } catch { /* private mode */ }
     };
 
@@ -56,6 +56,29 @@
         if (field) setFieldError(field, '');
         showError('');
         remember();
+    });
+
+    /* Random inputs: roll a new value (number in its range, another name, another option) */
+    const rand = (n) => (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * n;
+    form.addEventListener('click', (event) => {
+        const dice = event.target.closest('[data-dice]');
+        if (!dice) return;
+        const control = dice.closest('.field-control');
+        const el = control.querySelector('input, select');
+        if (dice.dataset.dice === 'number') {
+            const from = parseFloat(dice.dataset.from), to = parseFloat(dice.dataset.to), dec = Math.max(0, parseInt(dice.dataset.decimals, 10) || 0);
+            const scale = 10 ** dec;
+            const lo = Math.ceil(from * scale), hi = Math.max(lo, Math.floor(to * scale));
+            el.value = ((lo + Math.floor(rand(hi - lo + 1))) / scale).toFixed(dec);
+        } else if (dice.dataset.dice === 'name') {
+            const names = JSON.parse(dice.dataset.names || '[]').filter((n) => n !== el.value);
+            if (names.length) el.value = names[Math.floor(rand(names.length))];
+        } else if (dice.dataset.dice === 'pick') {
+            const options = [...el.options].filter((o) => o.value !== '' && o.value !== el.value);
+            if (options.length) el.value = options[Math.floor(rand(options.length))].value;
+        }
+        dice.classList.remove('is-rolling'); void dice.offsetWidth; dice.classList.add('is-rolling');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
     /* 4. Photos: upload once, keep only a private token -------------------------- */

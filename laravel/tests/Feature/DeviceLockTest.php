@@ -253,4 +253,54 @@ class DeviceLockTest extends TestCase
         $this->put('/admin/settings', ['device__max_user' => '99', 'brand__name' => 'Deep Shot']);
         $this->assertSame(1, \App\Security\DeviceGuard::maxDevices($user->fresh()));
     }
+    public function test_a_paid_transfer_moves_the_account_once_the_payment_is_approved(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \App\Support\PaymentSettings::save(['manual_on' => '1', 'manual_proof' => '0', 'manual_accounts' => "Easypaisa | Deep Shot | 03001112223"]);
+
+        $phone = $this->browser();
+        $this->register($phone);
+        $newPhone = $this->browser();
+        $this->login($newPhone)->assertRedirect(route('device.locked'));
+
+        // Off by default: only the approval request is offered
+        $this->send($newPhone, 'GET', '/device-locked')->assertOk()->assertDontSee('Move right away');
+        $this->send($newPhone, 'POST', '/device-locked/transfer/manual', ['_token' => csrf_token()])->assertNotFound();
+
+        \App\Support\Settings::save(['device.transfer_fee' => '300']);
+        $this->send($newPhone, 'GET', '/device-locked')->assertOk()->assertSee('Move right away')->assertSee('Rs 300');
+
+        $this->send($newPhone, 'POST', '/device-locked/transfer/manual', [
+            '_token' => csrf_token(), 'account' => 0, 'transaction_id' => 'TID 1234 5678', 'sender_number' => '0301 7654321',
+        ])->assertRedirect(route('device.locked'));
+
+        $payment = \App\Models\Payment::sole();
+        $user = User::sole();
+        $this->assertSame('device_transfer', $payment->purpose);
+        $this->assertSame('review', $payment->status);
+        $this->assertSame(300, $payment->amount);
+        $this->assertNull($payment->plan_id);
+        $this->assertSame($user->id, $payment->user_id);
+        $this->assertTrue(\App\Models\UserNotice::where('user_id', $user->id)->where('title', 'Moving your account to a new device')->exists(), 'the owner is warned');
+
+        // Still locked until the payment is approved; a second payment is refused
+        $this->login($newPhone)->assertRedirect(route('device.locked'));
+        $this->send($newPhone, 'GET', '/device-locked')->assertSee('is being checked');
+        $this->send($newPhone, 'POST', '/device-locked/transfer/manual', ['_token' => csrf_token(), 'account' => 0, 'transaction_id' => 'OTHER123456', 'sender_number' => '03017654321'])->assertRedirect();
+        $this->assertSame(1, \App\Models\Payment::count());
+
+        // The admin approves the payment: the account moves by itself, the old phone is signed out
+        $admin = User::forceCreate(['name' => 'Boss', 'whatsapp' => '+923008888888', 'password' => self::PASSWORD, 'role' => 'admin', 'status' => 'active']);
+        \App\Services\Payments\Payments::markPaid($payment, $admin);
+
+        $this->assertSame('approved', \App\Models\DeviceChangeRequest::sole()->status);
+        $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertNull($user->fresh()->activeSubscription(), 'a transfer fee buys no plan');
+        $this->login($newPhone)->assertRedirect(route('home'));
+        $this->send($phone, 'GET', '/')->assertRedirect(route('login'));
+
+        // Admin accounts always need approval from a device they already use
+        $this->assertFalse(\App\Services\DeviceTransfer::availableFor($admin));
+    }
 }

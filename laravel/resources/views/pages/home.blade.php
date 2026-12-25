@@ -19,13 +19,24 @@
     </form>
 
     @if ($categories->isNotEmpty())
-        <div class="chip-row cat-chips" aria-label="{{ $site['home.categories_title'] }}">
-            @foreach ($categories as $category)
-                <a class="chip cat-chip tone-{{ $category->tone }}" href="{{ route('templates', ['category' => $category->slug]) }}">
-                    <x-icon :name="$category->icon" :size="16" /> {{ $category->name }}
-                </a>
-            @endforeach
-        </div>
+        <section class="section cat-section">
+            <div class="section-head">
+                <h3>{{ $site['home.categories_title'] }}</h3>
+                <a href="{{ route('templates') }}">See all</a>
+            </div>
+            <div class="cat-rail">
+                @foreach ($categories as $category)
+                    @php($image = $category->imageUrl())
+                    <a class="cat-tile tone-{{ $category->tone }} {{ $image ? 'has-image' : '' }}" href="{{ route('templates', ['category' => $category->slug]) }}">
+                        <span class="cat-tile-art">
+                            @if ($image)<img src="{{ $image }}" alt="" loading="lazy" draggable="false">@else<x-icon :name="$category->icon" :size="30" />@endif
+                        </span>
+                        <strong>{{ $category->name }}</strong>
+                        <small>{{ $category->subtitle ?: ($category->live_count ? $category->live_count.' '.\App\Support\Settings::word($category->live_count, true) : 'Coming soon') }}</small>
+                    </a>
+                @endforeach
+            </div>
+        </section>
     @endif
 
     <a class="start-card" href="{{ route('templates') }}">

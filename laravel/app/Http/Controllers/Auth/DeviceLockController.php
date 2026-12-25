@@ -7,6 +7,8 @@ use App\Models\DeviceChangeRequest;
 use App\Models\User;
 use App\Security\Activity;
 use App\Security\DeviceGuard;
+use App\Services\DeviceTransfer;
+use App\Support\PaymentSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,17 +22,19 @@ class DeviceLockController extends Controller
 {
     public function show(Request $request): View|RedirectResponse
     {
-        $user = $this->blockedUser($request);
+        $user = self::blockedUser($request);
 
         if ($user === null) {
             return redirect()->route('login');
         }
 
         $token = DeviceGuard::token($request);
-        $requested = $token === null ? null : DeviceChangeRequest::where('user_id', $user->getKey())
+        $pending = $token === null ? null : DeviceChangeRequest::where('user_id', $user->getKey())
             ->where('status', 'pending')
             ->where('device_hash', DeviceGuard::hash($token))
-            ->value('type');
+            ->first();
+        $requested = $pending?->type;
+        $transferOn = DeviceTransfer::availableFor($user);
 
         return view('auth.device-locked', [
             'boundLabel' => $user->device_label,
@@ -42,12 +46,18 @@ class DeviceLockController extends Controller
             'extras' => $user->extraDevices()->get(),
             'canAdd' => DeviceGuard::maxDevices($user) > 1,
             'maxDevices' => DeviceGuard::maxDevices($user),
+            'transferOn' => $transferOn,
+            'transferFee' => DeviceTransfer::fee(),
+            'transferPayment' => $transferOn && $pending ? DeviceTransfer::openPayment($pending) : null,
+            'gateway' => $transferOn && PaymentSettings::gatewayReady() ? PaymentSettings::methods() : [],
+            'accounts' => $transferOn && PaymentSettings::manualReady() ? PaymentSettings::accounts() : [],
+            'proofRequired' => PaymentSettings::on('manual_proof'),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $user = $this->blockedUser($request);
+        $user = self::blockedUser($request);
         $token = DeviceGuard::token($request);
 
         if ($user === null || $token === null) {
@@ -74,7 +84,7 @@ class DeviceLockController extends Controller
             ->with('status', $type === 'add' ? 'Request sent. Once approved, you can log in on this device too.' : 'Request sent. You can log in on this device once it is approved.');
     }
 
-    private function blockedUser(Request $request): ?User
+    public static function blockedUser(Request $request): ?User
     {
         $block = $request->session()->get('device_block');
 

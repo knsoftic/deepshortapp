@@ -120,7 +120,7 @@ class Template extends Model
      */
     public function inputs(): array
     {
-        return $this->fields ?? [];
+        return \App\Rendering\TemplateFields::clean($this->fields ?? []);
     }
 
     /** A main template already uses this name (capitals and outer spaces ignored). */
@@ -142,6 +142,47 @@ class Template extends Model
         }
 
         return $candidate;
+    }
+
+    /** Spaces tidied and tags removed: how every typed template or variant name is stored. */
+    public static function cleanName(mixed $name): string
+    {
+        return mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags(is_scalar($name) ? (string) $name : '')) ?? ''), 0, 120);
+    }
+
+    /** Another member of this family (the main template or one of its variants) already uses this name. */
+    public function familyNameTaken(string $name, ?int $except = null): bool
+    {
+        $root = $this->root();
+
+        return static::where(fn ($q) => $q->whereKey($root->id)->orWhere('parent_id', $root->id))
+            ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($name))])
+            ->when($except, fn ($q) => $q->whereKeyNot($except))
+            ->exists();
+    }
+
+    /** "Main · Variant N" with the first N this family does not use yet. */
+    public function nextVariantName(): string
+    {
+        $root = $this->root();
+        $base = mb_substr($root->name, 0, 100);
+        for ($n = $root->variants()->count() + 1; $root->familyNameTaken("{$base} · Variant {$n}"); $n++);
+
+        return "{$base} · Variant {$n}";
+    }
+
+    /** After the main template is renamed, variants called "Old name · …" follow the new name. */
+    public function renameVariantsFrom(string $old): void
+    {
+        if ($this->parent_id || $old === $this->name) {
+            return;
+        }
+
+        foreach ($this->variants()->get() as $variant) {
+            if (str_starts_with($variant->name, $old.' · ')) {
+                $variant->update(['name' => mb_substr($this->name.mb_substr($variant->name, mb_strlen($old)), 0, 120)]);
+            }
+        }
     }
 
     public static function uniqueSlug(string $name): string

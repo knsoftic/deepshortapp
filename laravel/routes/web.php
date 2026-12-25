@@ -44,6 +44,9 @@ Route::middleware('guest')->group(function () {
 
     Route::get('/device-locked', [DeviceLockController::class, 'show'])->name('device.locked');
     Route::post('/device-locked', [DeviceLockController::class, 'store'])->middleware('throttle:5,1,device.request')->name('device.request');
+    Route::post('/device-locked/transfer/gateway', [\App\Http\Controllers\Auth\DeviceTransferController::class, 'gateway'])->middleware('throttle:6,1,device.transfer.gateway')->name('device.transfer.gateway');
+    Route::post('/device-locked/transfer/manual', [\App\Http\Controllers\Auth\DeviceTransferController::class, 'manual'])->middleware('throttle:6,1,device.transfer.manual')->name('device.transfer.manual');
+    Route::post('/device-locked/transfer/check', [\App\Http\Controllers\Auth\DeviceTransferController::class, 'check'])->middleware('throttle:10,1,device.transfer.check')->name('device.transfer.check');
 });
 
 /*
@@ -73,6 +76,7 @@ Route::middleware(['auth', 'device.session'])->group(function () {
     Route::post('/t/{slug}/preview', [TemplateController::class, 'preview'])->middleware('throttle:60,1,studio.preview')->name('studio.preview');
     Route::post('/t/{slug}/generate', [TemplateController::class, 'generate'])->middleware('throttle:12,1,studio.generate')->name('studio.generate');
     Route::post('/photos', [TemplateController::class, 'photo'])->middleware('throttle:20,1,studio.photo')->name('studio.photo');
+    Route::get('/category-images/{category}', \App\Http\Controllers\CategoryImageController::class)->middleware('throttle:300,1,category.image')->name('category.image');
     Route::get('/thumbs/{template}.png', [TemplateController::class, 'thumb'])->middleware('throttle:300,1,templates.thumb')->name('templates.thumb');
 
     // My designs (private files, owner only)
@@ -95,6 +99,7 @@ Route::middleware(['auth', 'device.session'])->group(function () {
     // Notifications: the in-app list and turning them on for this phone
     Route::get('/notifications', [UserNotificationController::class, 'index'])->name('notifications');
     Route::post('/notifications/subscribe', [UserNotificationController::class, 'subscribe'])->middleware('throttle:10,1,notifications.subscribe')->name('notifications.subscribe');
+    Route::post('/notifications/{notice}/dismiss', [UserNotificationController::class, 'dismiss'])->middleware('throttle:30,1,notifications.dismiss')->name('notifications.dismiss');
 
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });
@@ -175,6 +180,7 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
     Route::controller(NotificationController::class)->group(function () {
         Route::get('/notifications', 'index')->name('notifications');
         Route::get('/notifications/pending', 'pending')->middleware('throttle:60,1,admin.notifications.pending')->name('notifications.pending');
+        Route::get('/alerts/live', 'live')->middleware('throttle:30,1,admin.alerts.live')->name('alerts.live');
         Route::post('/notifications/send', 'send')->middleware('throttle:6,1,admin.notifications.send')->name('notifications.send');
         Route::post('/notifications/test', 'test')->middleware('throttle:5,1,admin.notifications.test')->name('notifications.test');
         Route::delete('/notifications/{subscription}', 'unsubscribe')->name('notifications.unsubscribe');
@@ -192,10 +198,13 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
 
     // Database backups: main admin only (checked in the controller)
     Route::controller(BackupController::class)->group(function () {
-        $backup = 'deepshot-db-[0-9-]+(-manual)?\.sql\.gz';
+        $backup = 'deepshot-(db-[0-9-]+(-manual)?\.sql\.gz|files-[0-9-]+(-manual)?\.zip)';
         Route::get('/backups', 'index')->name('backups.index');
         Route::put('/backups/settings', 'settings')->name('backups.settings');
         Route::post('/backups', 'store')->middleware('throttle:3,1,admin.backups.store')->name('backups.store');
+        Route::post('/backups/files', 'storeFiles')->middleware('throttle:2,1,admin.backups.files')->name('backups.files');
+        Route::put('/backups/offsite', 'offsite')->middleware('throttle:10,1,admin.backups.offsite')->name('backups.offsite');
+        Route::post('/backups/offsite/test', 'offsiteTest')->middleware('throttle:5,1,admin.backups.offsite-test')->name('backups.offsite-test');
         Route::get('/backups/{name}', 'download')->where('name', $backup)->middleware('throttle:20,1,admin.backups.download')->name('backups.download');
         Route::delete('/backups', 'destroyMany')->middleware('throttle:30,1,admin.backups.destroy-many')->name('backups.destroy-many');
         Route::delete('/backups/{name}', 'destroy')->where('name', $backup)->middleware('throttle:30,1,admin.backups.destroy')->name('backups.destroy');
@@ -226,6 +235,9 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::post('/templates/{template}/preview', 'preview')->middleware('throttle:300,1,admin.templates.preview')->name('templates.preview');
         Route::post('/templates/{template}/variant', 'variant')->name('templates.variant');
         Route::post('/templates/{template}/duplicate', 'duplicate')->name('templates.duplicate');
+        Route::get('/templates/{template}/details', 'details')->name('templates.details');
+        Route::put('/templates/{template}/details', 'saveDetails')->middleware('throttle:60,1,admin.templates.details')->name('templates.details.save');
+        Route::post('/templates/{template}/move', 'moveVariant')->middleware('throttle:120,1,admin.templates.move')->name('templates.move');
         Route::post('/templates/{template}/publish', 'publish')->name('templates.publish');
         Route::delete('/templates/{template}', 'destroy')->name('templates.destroy');
         Route::get('/templates/{template}/thumb.png', 'thumb')->name('templates.thumb');
@@ -240,5 +252,6 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
 
 // The phone asks what to show after a push (proves itself with its subscription secret)
 Route::post('/push/pending', [UserNotificationController::class, 'pending'])->middleware('throttle:60,1,push.pending')->name('push.pending');
+Route::get('/notice-images/{name}', [UserNotificationController::class, 'image'])->where('name', '[A-Za-z0-9]{32}\.jpg')->middleware('throttle:240,1,notice.image')->name('notice.image');
 
 Route::post('/payments/haoxpay/notify', GatewayCallbackController::class)->middleware('throttle:120,1,payments.notify')->name('payments.notify');

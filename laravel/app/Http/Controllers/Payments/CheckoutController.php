@@ -96,7 +96,7 @@ class CheckoutController extends Controller
             'transaction_id' => $data['transaction_id'],
             'sender_number' => $sender,
             'sender_name' => $data['sender_name'] ?? null,
-            'proof_path' => isset($data['proof']) ? $this->storeProof($request, $data['proof']) : null,
+            'proof_path' => isset($data['proof']) ? self::saveProof($data['proof'], $request->user()->id) : null,
         ]);
 
         AdminAlerts::send('payment', 'Payment to approve: Rs '.number_format($payment->amount), $request->user()->name.' · '.$payment->plan_name.' · TID '.$payment->transaction_id, route('admin.payments.show', $payment, false));
@@ -196,7 +196,7 @@ class CheckoutController extends Controller
     }
 
     /** Re-drawn as a fresh JPEG (max 1600 px), so nothing but pixels is kept. */
-    private function storeProof(Request $request, UploadedFile $file): string
+    public static function saveProof(UploadedFile $file, int $userId): string
     {
         $image = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
         if (! $image) {
@@ -212,7 +212,7 @@ class CheckoutController extends Controller
 
         ob_start();
         imagejpeg($out, null, 85);
-        $path = 'payments/'.$request->user()->id.'/'.Str::random(40).'.jpg';
+        $path = 'payments/'.$userId.'/'.Str::random(40).'.jpg';
         Storage::disk('local')->put($path, (string) ob_get_clean());
 
         return $path;

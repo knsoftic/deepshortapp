@@ -65,6 +65,8 @@ self.addEventListener('push', (event) => {
         await Promise.all(items.map((n) => self.registration.showNotification(n.title, {
             body: n.body,
             tag: n.tag,
+            image: n.image && n.image.startsWith("/") ? n.image : undefined,
+            actions: n.button ? [{ action: "open", title: n.button }] : [],
             renotify: !n.again,
             silent: !!n.again,
             icon: '/icons/icon-192.png',

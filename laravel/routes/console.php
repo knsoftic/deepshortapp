@@ -13,6 +13,9 @@ Schedule::call(fn () => \App\Services\ChatFiles::prune((int) \App\Support\Settin
 // Database backups (Admin → Backups): every day at the time the main admin picked; keeps the newest few
 Schedule::call(fn () => \App\Services\Backups::run())->dailyAt(\App\Services\Backups::time())
     ->when(fn () => \App\Services\Backups::enabled())->name('db-backup')->withoutOverlapping(60);
+// Files backup (pictures, fonts, chat files, receipts): every day or every Sunday, 30 minutes later
+Schedule::call(fn () => \App\Services\Backups::runFiles())->dailyAt(substr(\App\Services\Backups::time(), 0, 3).'30')
+    ->when(fn () => \App\Services\Backups::filesDue())->name('files-backup')->withoutOverlapping(120);
 
 // Notifications: finish big sends (a minute at most each run), plan-ending reminders, keep 90 days
 Schedule::call(fn () => \App\Services\Push\Notices::deliver(50))->everyMinute()->name('push-delivery')->withoutOverlapping(5);

@@ -6,60 +6,41 @@
     <div class="page-head">
         <div>
             <h2>Categories</h2>
-            <p>Groups users browse by. Hidden categories also hide their templates.</p>
+            <p>Groups users browse by, shown as cards on the user's home screen. Give each one an icon and colour, or upload its own picture or logo. Hidden categories also hide their templates.</p>
         </div>
     </div>
 
+    @if ($errors->any())<p class="alert alert-danger">{{ $errors->first() }}</p>@endif
+
+
     <section class="panel">
         <div class="panel-head"><h3><x-icon name="plus" :size="18" /> Add category</h3></div>
-        <div class="cat-row">
-            <form method="POST" action="{{ route('admin.categories.store') }}">
-                @csrf
-                <input class="input" name="name" placeholder="Name, e.g. Eid Mubarak" maxlength="60" required aria-label="Name">
-                <select class="select" name="icon" aria-label="Icon">
-                    @foreach ($icons as $icon)<option value="{{ $icon }}">{{ ucfirst($icon) }}</option>@endforeach
-                </select>
-                <select class="select" name="tone" aria-label="Colour">
-                    @foreach ($tones as $tone)<option value="{{ $tone }}">{{ ucfirst($tone) }}</option>@endforeach
-                </select>
-                <input class="input" type="number" name="sort" value="{{ $categories->max('sort') + 1 }}" min="0" aria-label="Order">
-                <label class="switch"><input type="checkbox" name="is_active" value="1" checked><span class="switch-track"></span> Visible</label>
-                <button class="btn btn-primary btn-sm" type="submit">Add</button>
-            </form>
-            @if ($errors->any())<p class="field-error">{{ $errors->first() }}</p>@endif
-        </div>
+        <form class="panel-body cat-form" method="POST" action="{{ route('admin.categories.store') }}" enctype="multipart/form-data" data-cat-form>
+            @csrf
+            @include('admin.partials.category-fields', ['category' => null, 'icons' => $icons, 'tones' => $tones, 'nextSort' => $categories->max('sort') + 1])
+            <div class="row"><button class="btn btn-primary" type="submit"><x-icon name="plus" :size="18" /> Add category</button></div>
+        </form>
     </section>
 
     <section class="panel">
-        <div class="panel-head"><h3><x-icon name="sparkle" :size="18" /> All categories</h3></div>
-        @foreach ($categories as $category)
-            <div class="cat-row">
+        <div class="panel-head"><h3><x-icon name="grid" :size="18" /> All categories <span class="muted">({{ $categories->count() }})</span></h3></div>
+        @forelse ($categories as $category)
+            <form class="panel-body cat-form cat-item" id="category-{{ $category->id }}" method="POST" action="{{ route('admin.categories.update', $category) }}" enctype="multipart/form-data" data-cat-form>
+                @csrf @method('PUT')
+                @include('admin.partials.category-fields', ['category' => $category, 'icons' => $icons, 'tones' => $tones, 'nextSort' => $category->sort])
                 <div class="row">
-                    <span class="cat-icon tone-{{ $category->tone }}"><x-icon :name="$category->icon" :size="20" /></span>
-                    <strong>{{ $category->name }}</strong>
                     <span class="pill">{{ $category->templates_count }} {{ Str::plural('template', $category->templates_count) }}</span>
                     @unless ($category->is_active)<span class="pill pill-warning">Hidden</span>@endunless
+                    <span class="grow"></span>
+                    <button class="btn btn-ghost btn-sm danger-text" type="submit" form="del-cat-{{ $category->id }}"><x-icon name="trash" :size="16" /> Delete</button>
+                    <button class="btn btn-primary btn-sm" type="submit"><x-icon name="save" :size="16" /> Save</button>
                 </div>
-                <form method="POST" action="{{ route('admin.categories.update', $category) }}">
-                    @csrf @method('PUT')
-                    <input class="input" name="name" value="{{ $category->name }}" maxlength="60" required aria-label="Name">
-                    <select class="select" name="icon" aria-label="Icon">
-                        @foreach ($icons as $icon)<option value="{{ $icon }}" @selected($category->icon === $icon)>{{ ucfirst($icon) }}</option>@endforeach
-                    </select>
-                    <select class="select" name="tone" aria-label="Colour">
-                        @foreach ($tones as $tone)<option value="{{ $tone }}" @selected($category->tone === $tone)>{{ ucfirst($tone) }}</option>@endforeach
-                    </select>
-                    <input class="input" type="number" name="sort" value="{{ $category->sort }}" min="0" aria-label="Order">
-                    <label class="switch"><input type="checkbox" name="is_active" value="1" @checked($category->is_active)><span class="switch-track"></span> Visible</label>
-                    <span class="row">
-                        <button class="btn btn-soft btn-sm" type="submit">Save</button>
-                        <button class="btn btn-ghost btn-sm danger-text" type="submit" form="del-cat-{{ $category->id }}" title="Delete"><x-icon name="trash" :size="16" /></button>
-                    </span>
-                </form>
-                <form id="del-cat-{{ $category->id }}" method="POST" action="{{ route('admin.categories.destroy', $category) }}" data-confirm="Delete “{{ $category->name }}”? Its templates stay, without a category." hidden>
-                    @csrf @method('DELETE')
-                </form>
-            </div>
-        @endforeach
+            </form>
+            <form id="del-cat-{{ $category->id }}" method="POST" action="{{ route('admin.categories.destroy', $category) }}" data-confirm="Delete “{{ $category->name }}”? Its templates stay, without a category." hidden>
+                @csrf @method('DELETE')
+            </form>
+        @empty
+            <p class="panel-body muted">No categories yet.</p>
+        @endforelse
     </section>
 @endsection

@@ -30,7 +30,7 @@ class TemplateController extends Controller
 {
     public function index(Request $request): View
     {
-        $categories = Category::active()->get();
+        $categories = Category::active()->withLiveCount()->get();
         $current = $categories->firstWhere('slug', $request->query('category'));
         $search = trim((string) $request->query('q', ''));
 

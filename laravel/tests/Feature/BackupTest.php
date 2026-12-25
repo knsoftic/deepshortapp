@@ -170,4 +170,109 @@ class BackupTest extends TestCase
         Settings::save(['backup.enabled' => '0']);
         $this->assertFalse($event->filtersPass($this->app));
     }
+    public function test_files_backup_zips_uploads_but_not_backups_or_cache(): void
+    {
+        Storage::disk('local')->put('assets/images/logo.png', 'png-bytes');
+        Storage::disk('local')->put('chat/5/voice.webm', 'voice');
+        Storage::disk('local')->put('cache/render/x.png', 'cache');
+        Backups::run();
+
+        $this->actingAs($this->owner)->post(route('admin.backups.files'))->assertSessionHasNoErrors();
+        $files = array_values(array_filter(Backups::list(), fn ($b) => $b['kind'] === 'files'));
+        $this->assertCount(1, $files);
+        $zip = new \ZipArchive;
+        $zip->open(Backups::path($files[0]['name']));
+        $names = array_map(fn ($i) => $zip->getNameIndex($i), range(0, $zip->numFiles - 1));
+        $zip->close();
+        $this->assertContains('assets/images/logo.png', $names);
+        $this->assertContains('chat/5/voice.webm', $names);
+        $this->assertEmpty(array_filter($names, fn ($n) => str_starts_with($n, 'backups/') || str_starts_with($n, 'cache/')));
+        $this->actingAs($this->owner)->get(route('admin.backups.download', $files[0]['name']))->assertOk()->assertHeader('Content-Type', 'application/zip');
+
+        // Only the newest two files backups stay; database backups are counted on their own
+        $this->travel(1)->minutes();
+        Backups::runFiles();
+        $this->travel(1)->minutes();
+        Backups::runFiles();
+        $this->assertCount(Backups::FILES_KEEP, array_filter(Backups::list(), fn ($b) => $b['kind'] === 'files'));
+        $this->assertCount(1, array_filter(Backups::list(), fn ($b) => $b['kind'] === 'db'));
+
+        $admin = $this->user('Helper', '+923001110009', 'admin');
+        $this->actingAs($admin)->post(route('admin.backups.files'))->assertNotFound();
+    }
+
+    public function test_backups_are_copied_off_site_signed_locked_and_pruned(): void
+    {
+        \Illuminate\Support\Facades\Http::fake(['s3.us-west-004.backblazeb2.com/*' => \Illuminate\Support\Facades\Http::response('', 200)]);
+        \App\Services\OffsiteBackup::save(['on' => 1, 'provider' => 'b2', 'endpoint' => 'https://s3.us-west-004.backblazeb2.com', 'bucket' => 'my-backups', 'key_id' => '0041234abcd', 'secret' => 'K004secret', 'prefix' => 'site one', 'keep' => 7, 'password' => 'Very-Long-Pass-1']);
+        $this->assertSame('site-one', \App\Services\OffsiteBackup::config()['prefix']);
+        $this->assertNotSame('K004secret', Settings::raw('offsite.secret'), 'kept encrypted');
+
+        $name = Backups::run();
+
+        \Illuminate\Support\Facades\Http::assertSent(function ($request) use ($name) {
+            if ($request->method() !== 'PUT' || $request->url() !== 'https://s3.us-west-004.backblazeb2.com/my-backups/site-one/'.$name.'.zip') {
+                return false;
+            }
+            $this->assertMatchesRegularExpression('#^AWS4-HMAC-SHA256 Credential=0041234abcd/\d{8}/us-west-004/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$#', $request->header('Authorization')[0]);
+            $body = $request->body();
+            $this->assertSame(hash('sha256', $body), $request->header('x-amz-content-sha256')[0]);
+
+            // The copy is a password-locked zip: unreadable without the password
+            $tmp = tempnam(sys_get_temp_dir(), 'zt');
+            file_put_contents($tmp, $body);
+            $zip = new \ZipArchive;
+            $zip->open($tmp);
+            $this->assertSame(\ZipArchive::EM_AES_256, $zip->statIndex(0)['encryption_method']);
+            $this->assertFalse($zip->getFromIndex(0));
+            $zip->setPassword('Very-Long-Pass-1');
+            $this->assertStringContainsString('-- Backup complete', (string) gzdecode($zip->getFromIndex(0)));
+            $zip->close();
+            @unlink($tmp);
+
+            return true;
+        });
+        $this->assertSame($name.'.zip', Settings::raw('offsite.last_name'));
+
+        // Only the newest 7 database copies stay off-site
+        foreach (range(1, 8) as $i) {
+            $this->travel(1)->hours();
+            Backups::run();
+        }
+        \Illuminate\Support\Facades\Http::assertSentCount(9 + 2);
+        $this->assertCount(7, \App\Services\OffsiteBackup::uploaded());
+        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => $request->method() === 'DELETE' && $request->url() === 'https://s3.us-west-004.backblazeb2.com/my-backups/site-one/'.$name.'.zip');
+    }
+
+    public function test_a_failed_upload_keeps_the_backup_and_shows_why(): void
+    {
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response('<Error><Code>SignatureDoesNotMatch</Code></Error>', 403)]);
+        \App\Services\OffsiteBackup::save(['on' => 1, 'provider' => 'r2', 'endpoint' => 'https://abc.r2.cloudflarestorage.com', 'bucket' => 'b1', 'key_id' => 'id1', 'secret' => 'wrong', 'keep' => 30]);
+
+        $name = Backups::run();
+        $this->assertNotNull(Backups::path($name));
+        $this->assertStringContainsString('secret key does not match', Settings::raw('offsite.last_error'));
+        $this->actingAs($this->owner)->get(route('admin.backups.index'))->assertSee('The last off-site copy');
+        $this->actingAs($this->owner)->post(route('admin.backups.offsite-test'))->assertSessionHasErrors('offsite');
+    }
+
+    public function test_off_site_settings_refuse_unsafe_addresses_and_hide_secrets(): void
+    {
+        $base = ['provider' => 'other', 'bucket' => 'my-bucket', 'key_id' => 'KEY1', 'secret' => 's3cr3t-value', 'keep' => 30];
+        foreach (['http://93.184.216.34', 'https://127.0.0.1', 'https://10.0.0.8', 'https://192.168.1.10', 'https://localhost', 'https://93.184.216.34/folder'] as $endpoint) {
+            $this->actingAs($this->owner)->put(route('admin.backups.offsite'), $base + ['endpoint' => $endpoint])->assertSessionHasErrors('endpoint');
+        }
+        $this->assertSame('', Settings::raw('offsite.endpoint'));
+
+        $this->actingAs($this->owner)->put(route('admin.backups.offsite'), $base + ['endpoint' => 'https://93.184.216.34', 'on' => 1])->assertSessionHasNoErrors();
+        $this->assertTrue(\App\Services\OffsiteBackup::on());
+        $this->actingAs($this->owner)->get(route('admin.backups.index'))->assertOk()->assertDontSee('s3cr3t-value')->assertSee('Saved — type only to change it');
+
+        // Saving again without typing the secret keeps it
+        $this->actingAs($this->owner)->put(route('admin.backups.offsite'), array_diff_key($base, ['secret' => 1]) + ['endpoint' => 'https://93.184.216.34'])->assertSessionHasNoErrors();
+        $this->assertSame('s3cr3t-value', \App\Services\OffsiteBackup::secret());
+
+        $helper = $this->user('Helper', '+923001110008', 'admin');
+        $this->actingAs($helper)->put(route('admin.backups.offsite'), $base + ['endpoint' => 'https://93.184.216.34'])->assertNotFound();
+    }
 }

@@ -194,4 +194,72 @@ class NotificationsTest extends TestCase
         $this->assertModelExists($live);
         Http::assertNotSent(fn ($r) => str_contains($r->url(), '10.0.0.5'));
     }
+    public function test_rich_notifications_reach_one_plan_or_one_person_with_picture_button_and_popup(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $admin = $this->user('admin');
+        $monthly = Plan::where('slug', 'monthly')->firstOrFail();
+        $member = $this->user();
+        Subscription::create(['user_id' => $member->id, 'plan' => 'monthly', 'plan_id' => $monthly->id, 'status' => 'active', 'starts_at' => now()->subDay(), 'ends_at' => now()->addDays(20)]);
+        $free = $this->user();
+        $memberPhone = $this->phone($member);
+        $this->phone($free);
+
+        $this->actingAs($admin)->post('/admin/notifications/send', [
+            'style' => 'offer', 'title' => 'Renew early', 'body' => 'Get 2 extra days.', 'details' => "Line one\nLine two", 'button' => '<b>Renew</b>',
+            'image' => \Illuminate\Http\UploadedFile::fake()->image('offer.png', 1600, 800), 'link' => 'plans', 'audience' => 'plan', 'plan_id' => $monthly->id,
+            'popup' => 1, 'expires_in' => 7,
+        ])->assertSessionHasNoErrors();
+
+        $notice = UserNotice::sole();
+        $this->assertSame(['plan', $monthly->id, 'offer', "Line one\nLine two", 'Renew', true, 1], [$notice->audience, $notice->plan_id, $notice->style, $notice->details, $notice->button, $notice->popup, $notice->phones]);
+        $this->assertTrue($notice->expires_at->between(now()->addDays(6), now()->addDays(8)));
+        [$w, $h, $type] = getimagesize(\Illuminate\Support\Facades\Storage::disk('local')->path('notice-images/'.$notice->image));
+        $this->assertSame([1200, 600, IMAGETYPE_JPEG], [$w, $h, $type], 'redrawn as JPEG, at most 1200 px');
+
+        // Only that plan's users see it; the phone gets the picture and the button
+        $this->actingAs($free)->get('/notifications')->assertDontSee('Renew early');
+        $this->actingAs($member)->get('/notifications')->assertSee('Renew early')->assertSee('Line one');
+        $this->postJson('/push/pending', $memberPhone)->assertJsonPath('items.0.button', 'Renew')->assertJsonPath('items.0.image', $notice->imageUrl());
+        $this->get($notice->imageUrl())->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get('/notice-images/'.str_repeat('a', 32).'.jpg')->assertNotFound();
+
+        // Popup once: shown on the next page, gone after "Close"
+        $this->actingAs($member)->get('/')->assertSee('data-notice-popup', false);
+        $this->actingAs($free)->postJson(route('notifications.dismiss', $notice))->assertNotFound();
+        $this->actingAs($member)->postJson(route('notifications.dismiss', $notice))->assertOk();
+        $this->actingAs($member->fresh())->get('/')->assertDontSee('data-notice-popup', false);
+
+        // After the end date it disappears
+        $this->travel(8)->days();
+        $this->actingAs($member->fresh())->get('/notifications')->assertDontSee('Renew early');
+        $this->travelBack();
+
+        // One person, by WhatsApp number; unknown numbers and fake pictures are refused
+        $this->actingAs($admin)->post('/admin/notifications/send', ['style' => 'info', 'title' => 'Hi', 'body' => 'Only you', 'link' => 'home', 'audience' => 'person', 'whatsapp' => '0300 0000099'])->assertSessionHasErrors('whatsapp');
+        $this->actingAs($admin)->post('/admin/notifications/send', ['style' => 'info', 'title' => 'Hi', 'body' => 'Only you', 'link' => 'home', 'audience' => 'person', 'whatsapp' => $free->whatsapp])->assertSessionHasNoErrors();
+        $this->assertSame($free->id, UserNotice::latest('id')->first()->user_id);
+        $this->actingAs($member)->get('/notifications')->assertDontSee('Only you');
+        $this->actingAs($admin)->post('/admin/notifications/send', ['style' => 'info', 'title' => 'X', 'body' => 'Y', 'link' => 'home', 'audience' => 'all',
+            'image' => \Illuminate\Http\UploadedFile::fake()->createWithContent('x.png', '<?php echo 1; ?>')])->assertSessionHasErrors('image');
+        $this->actingAs($admin)->post('/admin/notifications/send', ['style' => 'fancy', 'title' => 'X', 'body' => 'Y', 'link' => 'home', 'audience' => 'all'])->assertSessionHasErrors('style');
+    }
+
+    public function test_open_admin_pages_get_new_alerts_and_the_chat_count(): void
+    {
+        $admin = $this->user('admin');
+        $user = $this->user();
+        $this->actingAs($admin)->get('/admin')->assertSee('data-admin-live', false);
+        $this->actingAs($user)->get('/')->assertDontSee('data-admin-live', false);
+
+        Settings::save(['contact.chat' => '1']);
+        $start = $this->actingAs($admin)->getJson('/admin/alerts/live?after=0')->assertOk()->assertJsonCount(0, 'alerts')->json('last');
+        $this->actingAs($user)->postJson('/chat', ['body' => 'Hello, help please'])->assertCreated();
+
+        $live = $this->actingAs($admin)->getJson('/admin/alerts/live?after='.$start)->assertOk();
+        $live->assertJsonPath('alerts.0.type', 'chat')->assertJsonPath('chats', 1);
+        $this->assertStringContainsString('Hello, help please', $live->json('alerts.0.body'));
+        $this->actingAs($admin)->getJson('/admin/alerts/live?after='.$live->json('last'))->assertJsonCount(0, 'alerts');
+        $this->actingAs($user)->getJson('/admin/alerts/live?after=0')->assertNotFound();
+    }
 }

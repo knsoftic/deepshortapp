@@ -1174,11 +1174,24 @@
     const SAMPLE = {
         text: 'Ali Khan', multiline: 'House 12, Street 4\nLahore', number: '100', phone: '+92 300 1234567',
         email: 'name@example.com', date: new Date().toISOString().slice(0, 10), url: 'www.example.com', image: '',
+        time: '21:45', select: '', random_number: '', random_name: '', random_pick: '',
     };
     const PRESETS = [
         ['Name', 'text', 'Name'], ['Phone', 'phone', 'Phone'], ['Address', 'multiline', 'Address'],
-        ['Date', 'date', 'Date'], ['Email', 'email', 'Email'], ['Photo', 'image', 'Photo'],
+        ['Date', 'date', 'Date'], ['Time', 'time', 'Time'], ['Email', 'email', 'Email'], ['Photo', 'image', 'Photo'],
+        ['Choice list', 'select', 'Choice'], ['Random number', 'random_number', 'Number'],
+        ['Random name', 'random_name', 'Name'], ['Random pick', 'random_pick', 'Pick'],
     ];
+    /** Extra settings a new input of this type starts with */
+    const EXTRAS = {
+        number: () => ({ decimals: -1, grouping: false, prefix: '', suffix: '', from: 1000, to: 100000 }),
+        random_number: () => ({ from: 1000, to: 100000, decimals: 0, grouping: true, prefix: '', suffix: '' }),
+        select: () => ({ options: ['Option 1', 'Option 2', 'Option 3'] }),
+        random_pick: () => ({ options: ['Option 1', 'Option 2', 'Option 3'] }),
+        random_name: () => ({ names: 'pk_any', style: 'full' }),
+        time: () => ({ format: 'h:i A' }),
+    };
+    const RANDOM_TYPES = ['random_number', 'random_name', 'random_pick'];
     const keyFrom = (label) => (label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'n$1') || 'input').slice(0, 20);
     const usage = (key) => state.layers.filter((l) => (l.type === 'text' && new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`).test(l.text || '')) || l.bind === key);
 
@@ -1186,7 +1199,7 @@
         const base = keyFrom(label);
         let key = base;
         for (let i = 2; state.fields.some((f) => f.key === key); i++) key = `${base}_${i}`;
-        const field = { key, label, type, placeholder: '', default: SAMPLE[type] ?? '', max: type === 'multiline' ? 200 : 60, required: false, format: 'd M Y' };
+        const field = { key, label, type, placeholder: '', default: SAMPLE[type] ?? '', max: type === 'multiline' ? 200 : 60, required: false, format: 'd M Y', ...(EXTRAS[type] ? EXTRAS[type]() : {}) };
         state.fields.push(field);
         return field;
     }
@@ -1243,6 +1256,9 @@
                 if (f.type === 'image') { f.default = ''; state.layers.forEach((l) => { if (l.type === 'text') l.text = (l.text || '').replace(new RegExp(`\\{\\{\\s*${f.key}\\s*\\}\\}`, 'g'), ''); }); }
                 if (wasImage && f.type !== 'image') { state.layers.forEach((l) => { if (l.bind === f.key) l.bind = ''; }); f.default = SAMPLE[f.type] ?? ''; }
                 if (f.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(f.default)) f.default = SAMPLE.date;
+                if (EXTRAS[f.type]) { const extra = EXTRAS[f.type](); Object.keys(extra).forEach((k) => { if (f[k] === undefined || (k === 'format' && f.type === 'time' && !cfg.timeFormats[f.format])) f[k] = extra[k]; }); }
+                if (f.type === 'time' && !/^\d{2}:\d{2}$/.test(f.default)) f.default = SAMPLE.time;
+                if (RANDOM_TYPES.includes(f.type) || f.type === 'select') f.default = '';
                 changed(true);
             });
 
@@ -1256,24 +1272,64 @@
                 field('Label (what users see)', inp('label', { maxlength: 40 })),
                 row(field('Type', type), field('Key', key)),
             ];
-            if (f.type !== 'image') {
-                const def = f.type === 'date'
-                    ? inp('default', { type: 'date' })
-                    : inp('default', { maxlength: f.type === 'multiline' ? 500 : 200 }, f.type === 'multiline');
-                rows.push(field('Sample / pre-filled value', def));
-                rows.push(field('Placeholder (hint in the empty box)', inp('placeholder', { maxlength: 80 })));
-                if (f.type === 'date') {
-                    const fmt = h('select', { class: 'ed-input' }, ...Object.entries(cfg.dateFormats).map(([v, t]) => h('option', { value: v }, t)));
-                    fmt.value = f.format || 'd M Y';
-                    fmt.addEventListener('change', () => { f.format = fmt.value; changed(); });
-                    rows.push(field('Shown as', fmt));
+            const pick = (prop, options, fallback) => {
+                const el = h('select', { class: 'ed-input' }, ...Object.entries(options).map(([v, t]) => h('option', { value: v }, t)));
+                el.value = String(f[prop] ?? fallback);
+                el.addEventListener('change', () => { f[prop] = typeof fallback === 'number' ? parseInt(el.value, 10) : el.value; changed(); });
+                return el;
+            };
+            const numIn = (prop) => {
+                const el = h('input', { class: 'ed-input', type: 'number', step: 'any' });
+                el.value = f[prop] ?? '';
+                el.addEventListener('change', () => { const v = parseFloat(el.value); f[prop] = Number.isFinite(v) ? v : 0; if (prop === 'from' || prop === 'to') { if (f.from > f.to) [f.from, f.to] = [f.to, f.from]; } changed(true); });
+                return el;
+            };
+            const flag = (prop, label) => {
+                const box = h('input', { type: 'checkbox' });
+                box.checked = !!f[prop];
+                box.addEventListener('change', () => { f[prop] = box.checked; changed(); });
+                return h('label', { class: 'ed-toggle' }, box, h('span', { class: 'ed-toggle-track' }), label);
+            };
+
+            if (f.type === 'random_number' || f.type === 'number') {
+                if (f.type === 'random_number') {
+                    rows.push(h('p', { class: 'ed-hint' }, 'Every user gets a new random number in this range. They can roll again or type their own (it must stay inside the range).'));
+                    rows.push(row(field('From', numIn('from')), field('To', numIn('to'))));
                 }
+                const dec = f.type === 'number' ? { '-1': 'As typed', 0: 'None (12,500)', 1: 'One (12,500.5)', 2: 'Two (12,500.50)' } : { 0: 'None (12,500)', 1: 'One (12,500.5)', 2: 'Two (12,500.50)' };
+                rows.push(row(field('Decimals', pick('decimals', dec, f.type === 'number' ? -1 : 0)), flag('grouping', 'Thousands commas')));
+                rows.push(row(field('Text before (e.g. Rs )', inp('prefix', { maxlength: 12 })), field('Text after (e.g. %)', inp('suffix', { maxlength: 16 }))));
+            }
+            if (f.type === 'select' || f.type === 'random_pick') {
+                const area = h('textarea', { class: 'ed-input', rows: 4, maxlength: 4000 });
+                area.value = (f.options || []).join('\n');
+                area.addEventListener('change', () => {
+                    f.options = [...new Set(area.value.split('\n').map((x) => x.trim()).filter(Boolean))].slice(0, 50).map((x) => x.slice(0, 80));
+                    if (f.default && !f.options.includes(f.default)) f.default = '';
+                    changed(true);
+                });
+                if (f.type === 'random_pick') rows.push(h('p', { class: 'ed-hint' }, 'Every user gets one of these at random. They can roll again or choose another from the list.'));
+                rows.push(field('Options (one per line, up to 50)', area));
+            }
+            if (f.type === 'random_name') {
+                rows.push(h('p', { class: 'ed-hint' }, 'Every user gets a random name. They can roll again or type their own.'));
+                rows.push(row(field('Names from', pick('names', cfg.nameLists, 'pk_any')), field('Show', pick('style', cfg.nameStyles, 'full'))));
+            }
+
+            if (f.type !== 'image') {
+                const def = f.type === 'date' ? inp('default', { type: 'date' })
+                    : f.type === 'time' ? inp('default', { type: 'time' })
+                    : inp('default', { maxlength: f.type === 'multiline' ? 500 : 200 }, f.type === 'multiline');
+                rows.push(field(RANDOM_TYPES.includes(f.type) ? 'Sample for the admin preview (users get random ones)' : 'Sample / pre-filled value', def));
+                if (!['select', 'random_pick', 'time', 'date'].includes(f.type)) rows.push(field('Placeholder (hint in the empty box)', inp('placeholder', { maxlength: 80 })));
+                if (f.type === 'date') rows.push(field('Shown as', pick('format', cfg.dateFormats, 'd M Y')));
+                if (f.type === 'time') rows.push(field('Shown as', pick('format', cfg.timeFormats, 'h:i A')));
             }
             const req = h('input', { type: 'checkbox' });
             req.checked = !!f.required;
             req.addEventListener('change', () => { f.required = req.checked; changed(); });
             rows.push(row(
-                f.type !== 'image' && f.type !== 'date' ? field('Max letters', inp('max', { type: 'number', min: 1, max: 500 })) : null,
+                !['image', 'date', 'time', 'select', 'random_pick'].includes(f.type) ? field('Max letters', inp('max', { type: 'number', min: 1, max: 500 })) : null,
                 h('label', { class: 'ed-toggle' }, req, h('span', { class: 'ed-toggle-track' }), 'Required'),
             ));
 
@@ -1739,6 +1795,15 @@
     $('[data-new-variant]').addEventListener('click', async () => {
         if (dirty && !(await save())) return;
         const response = await api(cfg.urls.variant, { method: 'POST' });
+        const data = await response.json();
+        location.href = data.url;
+    });
+
+    $('[data-details]').href = cfg.urls.details + (T.isVariant ? `#variant-${T.id}` : '');
+    $('[data-delete-variant]')?.addEventListener('click', async () => {
+        if (!confirm(`Delete the variant “${state.name}”? This cannot be undone.`)) return;
+        dirty = false;
+        const response = await api(cfg.urls.destroy, { method: 'DELETE' });
         const data = await response.json();
         location.href = data.url;
     });

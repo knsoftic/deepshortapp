@@ -1,0 +1,218 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\EnsureDeviceSession;
+use App\Models\Category;
+use App\Models\Plan;
+use App\Models\Template;
+use App\Models\User;
+use App\Rendering\TemplateFields;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** Template details, the variant manager, category pictures and the new input types. */
+class TemplateDetailsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutMiddleware([EnsureDeviceSession::class, ValidateCsrfToken::class]);
+        config(['hashing.argon.memory' => 1024, 'hashing.argon.time' => 1]);
+        Storage::fake('local');
+    }
+
+    private function user(string $role = 'admin'): User
+    {
+        static $n = 0;
+        $n++;
+
+        return User::forceCreate(['name' => 'Person '.$n, 'whatsapp' => '+92366'.str_pad((string) $n, 7, '0', STR_PAD_LEFT), 'password' => 'Secret-Pass-123', 'role' => $role, 'status' => 'active']);
+    }
+
+    private function family(): Template
+    {
+        $root = Template::create(['name' => 'Eid Card', 'slug' => 'eid-card', 'width' => 400, 'height' => 300, 'layers' => [], 'status' => 'draft']);
+        $admin = $this->user();
+        $this->actingAs($admin)->post(route('admin.templates.variant', $root));
+        $this->actingAs($admin)->post(route('admin.templates.variant', $root));
+
+        return $root->fresh();
+    }
+
+    public function test_details_page_saves_name_category_description_status_and_plans(): void
+    {
+        $root = $this->family();
+        $admin = $this->user();
+        $category = Category::forceCreate(['name' => 'Festive', 'slug' => 'festive', 'icon' => 'cake', 'tone' => 'violet', 'sort' => 1, 'is_active' => true]);
+        $gold = Plan::forceCreate(['name' => 'Gold', 'slug' => 'gold', 'price' => 500, 'days' => 30, 'is_free' => false, 'is_active' => true, 'watermark' => false, 'features' => '[]', 'sort' => 1]);
+        [$v1, $v2] = $root->variants()->get()->all();
+        $this->assertSame(['Eid Card · Variant 1', 'Eid Card · Variant 2'], [$v1->name, $v2->name]);
+
+        $this->actingAs($admin)->get(route('admin.templates.details', $root))->assertOk()->assertSee('Template details')->assertSee('Eid Card · Variant 2');
+        $this->actingAs($this->user('user'))->get(route('admin.templates.details', $root))->assertNotFound();
+
+        $this->actingAs($admin)->put(route('admin.templates.details.save', $root), [
+            'name' => '  Eid   Mubarak ', 'description' => 'Gold wishes', 'category_id' => $category->id, 'status' => 'published',
+            'plans_shown' => 1, 'plans' => [$gold->id],
+            'variants' => [$v1->id => ['name' => 'Eid Card · Variant 1', 'status' => 'published'], $v2->id => ['name' => 'Green style', 'description' => 'Fresh', 'status' => 'draft']],
+        ])->assertRedirect(route('admin.templates.details', $root))->assertSessionHasNoErrors();
+
+        $root->refresh();
+        $this->assertSame('Eid Mubarak', $root->name);
+        $this->assertSame('Gold wishes', $root->description);
+        $this->assertSame('published', $root->status);
+        $this->assertSame([$gold->id], $root->plans()->pluck('plans.id')->all());
+        $this->assertSame('Eid Mubarak · Variant 1', $v1->fresh()->name, 'variants named after the main template follow the new name');
+        $this->assertSame('Green style', $v2->fresh()->name);
+        $this->assertSame('Fresh', $v2->fresh()->description);
+        $this->assertSame($category->id, $v2->fresh()->category_id);
+
+        // No two names in one family, and no main name used twice
+        Template::create(['name' => 'Birthday', 'slug' => 'birthday', 'width' => 10, 'height' => 10, 'layers' => []]);
+        $this->actingAs($admin)->put(route('admin.templates.details.save', $root), ['name' => 'birthday', 'status' => 'draft'])->assertSessionHasErrors('name');
+        $this->actingAs($admin)->put(route('admin.templates.details.save', $root), [
+            'name' => 'Eid Mubarak', 'status' => 'draft',
+            'variants' => [$v1->id => ['name' => 'Same', 'status' => 'draft'], $v2->id => ['name' => 'same', 'status' => 'draft']],
+        ])->assertSessionHasErrors('variants');
+        $this->assertSame('Green style', $v2->fresh()->name);
+
+        // A variant renamed in the editor to a sibling's name is refused
+        $this->actingAs($admin)->putJson(route('admin.templates.update', $v1), ['name' => 'GREEN STYLE', 'design' => ['width' => 400, 'height' => 300, 'background' => '#ffffff', 'fields' => [], 'layers' => []]])->assertStatus(422);
+    }
+
+    public function test_variants_can_be_reordered_deleted_and_get_free_names(): void
+    {
+        $root = $this->family();
+        $admin = $this->user();
+        [$v1, $v2] = $root->variants()->get()->all();
+
+        $this->actingAs($admin)->post(route('admin.templates.move', $v2), ['direction' => 'up'])->assertRedirect();
+        $this->assertSame([$v2->id, $v1->id], $root->variants()->pluck('id')->all());
+        $this->actingAs($admin)->post(route('admin.templates.move', $root), ['direction' => 'up'])->assertNotFound();
+
+        // Deleting from the details page comes back to it; from the editor (JSON) it opens the main template
+        $this->actingAs($admin)->delete(route('admin.templates.destroy', $v1))->assertRedirect(route('admin.templates.details', $root).'#variants');
+        $this->actingAs($admin)->deleteJson(route('admin.templates.destroy', $v2))->assertOk()->assertJson(['url' => route('admin.templates.edit', $root)]);
+        $this->assertSame(0, $root->variants()->count());
+        $this->assertNotNull($root->fresh(), 'deleting variants keeps the main template');
+
+        // New variants never repeat a name that is still used
+        $this->actingAs($admin)->post(route('admin.templates.variant', $root));
+        $this->actingAs($admin)->post(route('admin.templates.variant', $root));
+        $root->variants()->orderBy('id')->first()->delete();
+        $this->actingAs($admin)->post(route('admin.templates.variant', $root));
+        $names = $root->variants()->pluck('name')->all();
+        $this->assertCount(2, $names);
+        $this->assertSame(count($names), count(array_unique($names)));
+    }
+
+    public function test_categories_take_a_cleaned_picture_shown_to_users(): void
+    {
+        $admin = $this->user();
+        $this->actingAs($admin)->post(route('admin.categories.store'), [
+            'name' => 'Ramadan', 'subtitle' => 'Wishes for family', 'icon' => 'gift', 'tone' => 'gold', 'sort' => 1, 'is_active' => 1,
+            'image' => UploadedFile::fake()->image('logo.png', 800, 600),
+        ])->assertSessionHasNoErrors();
+
+        $category = Category::where('slug', 'ramadan')->sole();
+        $this->assertSame('Wishes for family', $category->subtitle);
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{32}\.png$/', $category->image);
+        $stored = Storage::disk('local')->path('category-images/'.$category->image);
+        [$w, $h, $type] = getimagesize($stored);
+        $this->assertSame([512, 384, IMAGETYPE_PNG], [$w, $h, $type], 'redrawn as PNG, at most 512 px');
+
+        // Users see the card with the picture; the file comes only through the app
+        $user = $this->user('user');
+        $this->actingAs($user)->get('/')->assertOk()->assertSee('Wishes for family')->assertSee($category->imageUrl(), false);
+        $this->actingAs($user)->get($category->imageUrl())->assertOk()->assertHeader('Content-Type', 'image/png');
+
+        // A script dressed as a picture is refused
+        $fake = UploadedFile::fake()->createWithContent('logo.png', '<?php echo "x"; ?>');
+        $this->actingAs($admin)->put(route('admin.categories.update', $category), ['name' => 'Ramadan', 'icon' => 'gift', 'tone' => 'gold', 'is_active' => 1, 'image' => $fake])->assertSessionHasErrors('image');
+        $this->assertNotNull($category->fresh()->image);
+
+        // Hidden categories hide their picture from users; removing the picture deletes the file
+        $category->update(['is_active' => false]);
+        $this->actingAs($user)->get($category->imageUrl())->assertNotFound();
+        $this->actingAs($admin)->put(route('admin.categories.update', $category), ['name' => 'Ramadan', 'icon' => 'gift', 'tone' => 'gold', 'remove_image' => 1])->assertSessionHasNoErrors();
+        $this->assertNull($category->fresh()->image);
+        $this->assertFileDoesNotExist($stored);
+        $this->actingAs($admin)->put(route('admin.categories.update', $category), ['name' => 'Ramadan', 'icon' => 'not-an-icon', 'tone' => 'gold'])->assertSessionHasErrors('icon');
+    }
+
+    public function test_random_choice_and_time_inputs_are_cleaned_checked_and_formatted(): void
+    {
+        $fields = TemplateFields::clean([
+            ['key' => 'amount', 'type' => 'random_number', 'from' => 5000, 'to' => 100, 'decimals' => 0, 'grouping' => true, 'prefix' => 'Rs '],
+            ['key' => 'who', 'type' => 'random_name', 'names' => 'nope', 'style' => 'first'],
+            ['key' => 'pick', 'type' => 'random_pick', 'options' => "Red\n\nRed\nBlue"],
+            ['key' => 'size', 'type' => 'select', 'options' => ['S', 'M']],
+            ['key' => 'at', 'type' => 'time', 'format' => 'H:i'],
+            ['key' => 'n', 'type' => 'number', 'grouping' => true, 'decimals' => 2, 'suffix' => ' pcs'],
+        ]);
+        [$amount, $who, $pick, $size, $at, $n] = $fields;
+        $this->assertSame([100.0, 5000.0], [(float) $amount['from'], (float) $amount['to']], 'a reversed range is put the right way round');
+        $this->assertSame('pk_any', $who['names']);
+        $this->assertSame(['Red', 'Blue'], $pick['options']);
+
+        for ($i = 0; $i < 20; $i++) {
+            $value = (float) TemplateFields::initial($amount);
+            $this->assertTrue($value >= 100 && $value <= 5000);
+            $this->assertContains(TemplateFields::initial($pick), ['Red', 'Blue']);
+            $this->assertStringNotContainsString(' ', TemplateFields::initial($who), 'first name only');
+        }
+
+        $user = $this->user('user');
+        [$values] = TemplateFields::resolve($fields, ['amount' => '2500', 'who' => 'Sara', 'pick' => 'Blue', 'size' => 'M', 'at' => '21:05', 'n' => '1234.5'], [], $user, true);
+        $this->assertSame(['amount' => 'Rs 2,500', 'who' => 'Sara', 'pick' => 'Blue', 'size' => 'M', 'at' => '21:05', 'n' => '1,234.50 pcs'], $values);
+
+        try {
+            TemplateFields::resolve($fields, ['amount' => '99', 'pick' => 'Green', 'size' => 'XL', 'at' => '24:10'], [], $user, true);
+            $this->fail('invalid values must be refused');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertEqualsCanonicalizing(['values.amount', 'values.pick', 'values.size', 'values.at'], array_keys($e->errors()));
+        }
+    }
+
+    public function test_users_get_random_values_with_a_roll_button(): void
+    {
+        $template = Template::create(['name' => 'Lucky', 'slug' => 'lucky', 'width' => 200, 'height' => 200, 'status' => 'published', 'layers' => [],
+            'fields' => TemplateFields::clean([
+                ['key' => 'ticket', 'label' => 'Ticket', 'type' => 'random_number', 'from' => 1000, 'to' => 9999],
+                ['key' => 'who', 'label' => 'Winner', 'type' => 'random_name'],
+                ['key' => 'prize', 'label' => 'Prize', 'type' => 'random_pick', 'options' => ['Cup', 'Bag']],
+            ])]);
+        $template->plans()->sync(Plan::pluck('id'));
+
+        $page = $this->actingAs($this->user('user'))->get(route('studio.show', $template->slug))->assertOk();
+        $page->assertSee('data-dice="number"', false)->assertSee('data-dice="name"', false)->assertSee('data-dice="pick"', false);
+        preg_match('/name="values\[ticket\]" value="(\d+)"/', $page->getContent(), $m);
+        $this->assertNotEmpty($m, 'the ticket starts with a random number');
+        $this->assertTrue((int) $m[1] >= 1000 && (int) $m[1] <= 9999);
+    }
+    public function test_users_and_admins_pick_from_light_and_dark_themes(): void
+    {
+        $admin = $this->user();
+        $user = $this->user('user');
+        $this->actingAs($user)->get('/account')->assertOk()->assertSee('Black Gold VIP')->assertSee('Royal Purple');
+
+        $this->actingAs($user)->put(route('account.theme'), ['theme' => 'gold'])->assertSessionHasNoErrors();
+        $this->actingAs($user->fresh())->get('/')->assertSee('data-skin="gold" data-theme="dark"', false);
+        $this->actingAs($user)->put(route('account.theme'), ['theme' => 'hacker'])->assertSessionHasErrors('theme');
+
+        $this->actingAs($admin)->put('/admin/settings', ['theme__default' => 'emerald', 'theme__admin' => 'midnight', 'brand__name' => 'Deep Shot'])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->get('/admin')->assertSee('data-skin="midnight" data-theme="dark"', false);
+        $this->actingAs($this->user('user'))->get('/')->assertSee('data-skin="emerald" data-theme="light"', false);
+
+        // Users cannot pick when the admin turns the choice off
+        \App\Support\Settings::save(['theme.user_choice' => '0']);
+        $this->actingAs($user->fresh())->get('/')->assertSee('data-skin="emerald"', false);
+        $this->actingAs($user)->put(route('account.theme'), ['theme' => 'rose'])->assertNotFound();
+    }
+}

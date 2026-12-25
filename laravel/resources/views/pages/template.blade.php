@@ -74,20 +74,44 @@
                             <div class="field-control">
                                 <textarea id="{{ $id }}" name="{{ $name }}" rows="3" maxlength="{{ $field['max'] }}" placeholder="{{ $field['placeholder'] }}" @required($field['required'])>{{ $field['default'] }}</textarea>
                             </div>
+                        @elseif ($field['type'] === 'select' || $field['type'] === 'random_pick')
+                            @php $start = \App\Rendering\TemplateFields::initial($field); @endphp
+                            <div class="field-control {{ $field['type'] === 'random_pick' ? 'has-dice' : '' }}">
+                                <select id="{{ $id }}" name="{{ $name }}" @required($field['required'])>
+                                    @unless ($field['required'])<option value="">—</option>@endunless
+                                    @foreach ($field['options'] ?? [] as $option)
+                                        <option value="{{ $option }}" @selected($option === $start)>{{ $option }}</option>
+                                    @endforeach
+                                </select>
+                                @if ($field['type'] === 'random_pick')
+                                    <button class="field-dice" type="button" data-dice="pick" title="Pick another at random" aria-label="Pick another at random"><x-icon name="refresh" :size="18" /></button>
+                                @endif
+                            </div>
                         @else
                             @php
                                 [$type, $mode, $auto] = match ($field['type']) {
-                                    'number' => ['text', 'decimal', 'off'],
+                                    'number', 'random_number' => ['text', 'decimal', 'off'],
                                     'phone' => ['tel', 'tel', 'tel'],
                                     'email' => ['email', 'email', 'email'],
                                     'date' => ['date', null, 'off'],
+                                    'time' => ['time', null, 'off'],
                                     'url' => ['text', 'url', 'url'],
                                     default => ['text', null, 'off'],
                                 };
+                                $dice = match ($field['type']) {
+                                    'random_number' => ['data-dice' => 'number', 'data-from' => $field['from'], 'data-to' => $field['to'], 'data-decimals' => $field['decimals']],
+                                    'random_name' => ['data-dice' => 'name', 'data-names' => json_encode(\App\Rendering\RandomNames::many($field['names'], $field['style']))],
+                                    default => null,
+                                };
                             @endphp
-                            <div class="field-control">
-                                <input id="{{ $id }}" type="{{ $type }}" name="{{ $name }}" value="{{ $field['default'] }}" maxlength="{{ $field['max'] }}" placeholder="{{ $field['placeholder'] }}" autocomplete="{{ $auto }}" @if ($mode) inputmode="{{ $mode }}" @endif @required($field['required'])>
+                            <div class="field-control {{ $dice ? 'has-dice' : '' }}">
+                                @if ($field['type'] === 'random_number' && $field['prefix'] !== '')<span class="field-affix">{{ $field['prefix'] }}</span>@endif
+                                <input id="{{ $id }}" type="{{ $type }}" name="{{ $name }}" value="{{ \App\Rendering\TemplateFields::initial($field) }}" maxlength="{{ $field['max'] }}" placeholder="{{ $field['placeholder'] }}" autocomplete="{{ $auto }}" @if ($mode) inputmode="{{ $mode }}" @endif @required($field['required'])>
+                                @if ($dice)
+                                    <button class="field-dice" type="button" @foreach ($dice as $attr => $val) {{ $attr }}="{{ $val }}" @endforeach title="Roll a new random value" aria-label="Roll a new random value"><x-icon name="refresh" :size="18" /></button>
+                                @endif
                             </div>
+                            @if ($field['type'] === 'random_number')<p class="field-hint">Random from {{ number_format($field['from'], max(0, $field['decimals'])) }} to {{ number_format($field['to'], max(0, $field['decimals'])) }} — tap the arrows for a new one, or type your own.</p>@endif
                         @endif
                         <p class="field-error" data-error hidden></p>
                     </div>

@@ -116,10 +116,14 @@
                                 @csrf
                                 <button class="atpl-variants-add btn btn-ghost btn-xs" type="submit" title="Add a variant"><x-icon name="plus" :size="15" /> Variant</button>
                             </form>
+                            @if ($template->variants->isNotEmpty())
+                                <a class="btn btn-ghost btn-xs atpl-variants-manage" href="{{ route('admin.templates.details', $template) }}#variants" title="Rename, reorder, hide or delete variants"><x-icon name="settings" :size="15" /> Manage</a>
+                            @endif
                         </div>
 
                         <div class="atpl-actions">
                             <a class="btn btn-soft btn-xs" href="{{ route('admin.templates.edit', $template) }}"><x-icon name="edit" :size="15" /> Edit</a>
+                            <a class="btn btn-ghost btn-xs" href="{{ route('admin.templates.details', $template) }}" title="Name, category, description, plans and variants"><x-icon name="settings" :size="15" /> Details</a>
                             <form method="POST" action="{{ route('admin.templates.publish', $template) }}" class="inline-form">
                                 @csrf
                                 <input type="hidden" name="live" value="{{ $template->isPublished() ? 0 : 1 }}">

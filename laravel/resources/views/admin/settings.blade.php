@@ -58,6 +58,8 @@
                                                 <option value="{{ $optValue }}" @selected($value === $optValue)>{{ $optLabel }}</option>
                                             @endforeach
                                         </select>
+                                    @elseif ($type === 'number')
+                                        <input class="input" type="number" name="{{ $name }}" value="{{ $value }}" min="0" max="1000000" step="1" inputmode="numeric">
                                     @else
                                         <input class="input" name="{{ $name }}" value="{{ $value }}" maxlength="255" placeholder="{{ $default }}">
                                     @endif

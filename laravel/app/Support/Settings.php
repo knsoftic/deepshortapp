@@ -13,10 +13,23 @@ use Throwable;
  */
 class Settings
 {
+    /** Colour themes. "dark" ones always show the app dark; the rest are light. */
     public const THEMES = [
         'blue' => ['label' => 'Deep Shot Blue', 'colors' => ['#3A9BF0', '#1A7FD8', '#1260B5']],
         'slate' => ['label' => 'Deep Shot Slate', 'colors' => ['#5B6670', '#414C55', '#1A7FD8']],
+        'emerald' => ['label' => 'Emerald', 'colors' => ['#34D399', '#16A34A', '#15803D']],
+        'royal' => ['label' => 'Royal Purple', 'colors' => ['#A78BFA', '#7C3AED', '#5B21B6']],
+        'rose' => ['label' => 'Rose', 'colors' => ['#FB7185', '#E11D48', '#9F1239']],
+        'sunset' => ['label' => 'Sunset Orange', 'colors' => ['#FDBA74', '#EA580C', '#C2410C']],
+        'teal' => ['label' => 'Ocean Teal', 'colors' => ['#5EEAD4', '#0D9488', '#0F766E']],
+        'midnight' => ['label' => 'Midnight (dark)', 'colors' => ['#0D1117', '#1E262E', '#5AAAF2'], 'dark' => true],
+        'gold' => ['label' => 'Black Gold VIP (dark)', 'colors' => ['#0B0B0C', '#2A2214', '#E3B341'], 'dark' => true],
     ];
+
+    public static function themeIsDark(?string $theme): bool
+    {
+        return (bool) (self::THEMES[$theme ?? '']['dark'] ?? false);
+    }
 
     /** group => [key => [label, type, default, help]] */
     public const FIELDS = [
@@ -68,6 +81,7 @@ class Settings
         ],
         'Devices' => [
             'device.max_user' => ['Most devices per user', 'select:1=1 device (no second device),2=2 devices,3=3 devices,4=4 devices,5=5 devices', '2', 'A user starts on one device. Each extra device is added only when an admin approves the request; this is just the upper limit.'],
+            'device.transfer_fee' => ['Paid device transfer fee (Rs)', 'number', '0', 'Users can move their account to a new device without waiting for approval by paying this fee (Easypaisa / JazzCash or by hand). The move happens by itself once the payment is confirmed. 0 = off (every move needs your approval). Admin accounts always need approval.'],
             'device.max_admin' => ['Most devices per admin', 'select:1=1 device,2=2 devices,3=3 devices,5=5 devices,8=8 devices,10=10 devices', '5', 'An admin\'s new device also needs approval from a device they already use.'],
         ],
         'Help button' => [

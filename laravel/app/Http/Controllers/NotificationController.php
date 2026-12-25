@@ -32,6 +32,33 @@ class NotificationController extends Controller
         return view('pages.notifications', ['notices' => $notices, 'seen' => $seen]);
     }
 
+    /** "Got it" on the popup notification: it does not come back. */
+    public function dismiss(Request $request, UserNotice $notice): JsonResponse|\Illuminate\Http\RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless(UserNotice::for($user)->whereKey($notice->id)->exists(), 404);
+
+        if ($notice->id > (int) $user->popup_seen_id) {
+            $user->forceFill(['popup_seen_id' => $notice->id])->save();
+        }
+
+        return $request->expectsJson() ? response()->json(['ok' => true]) : ($request->input('go') === 'open' ? redirect($notice->url) : back());
+    }
+
+    /** Picture of an admin notification (offers and news, so no sign-in needed; the name cannot be guessed). */
+    public function image(string $name): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $path = \App\Services\NoticeImages::path($name);
+        abort_if($path === null || ! UserNotice::where('image', $name)->exists(), 404);
+
+        return response()->file($path, [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'public, max-age=2592000, immutable',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'",
+        ]);
+    }
+
     /** Links this browser's push subscription to the signed-in user and this approved device. */
     public function subscribe(Request $request): JsonResponse
     {
@@ -100,7 +127,7 @@ class NotificationController extends Controller
             ? AdminAlert::where('id', '>', $subscription->last_alert_id)->orderBy('id')->limit(3)->get()
             : collect();
 
-        $items = $notices->map(fn (UserNotice $n) => ['title' => $n->title, 'body' => $n->body, 'url' => $n->url, 'tag' => $n->tag()])
+        $items = $notices->map(fn (UserNotice $n) => array_filter(['title' => $n->title, 'body' => $n->body, 'url' => $n->url, 'tag' => $n->tag(), 'image' => $n->imageUrl(), 'button' => $n->button]))
             ->concat($alerts->map(fn (AdminAlert $a) => ['title' => $a->title, 'body' => $a->body, 'url' => $a->url, 'tag' => 'ds-a-'.$a->id]))
             ->values();
 

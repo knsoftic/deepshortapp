@@ -10,12 +10,17 @@
     </form>
 
     @if ($categories->isNotEmpty())
-        <nav class="chip-row" aria-label="Categories">
-            <a class="chip {{ $current ? '' : 'is-active' }}" href="{{ route('templates', array_filter(['q' => $search])) }}">All</a>
+        <nav class="chip-row cat-chips" aria-label="Categories">
+            <a class="chip cat-chip {{ $current ? '' : 'is-active' }}" href="{{ route('templates', array_filter(['q' => $search])) }}"><span class="cat-chip-art"><x-icon name="grid" :size="15" /></span> All</a>
             @foreach ($categories as $category)
-                <a class="chip {{ $current?->is($category) ? 'is-active' : '' }}" href="{{ route('templates', array_filter(['category' => $category->slug, 'q' => $search])) }}">{{ $category->name }}</a>
+                @php($image = $category->imageUrl())
+                <a class="chip cat-chip tone-{{ $category->tone }} {{ $current?->is($category) ? 'is-active' : '' }}" href="{{ route('templates', array_filter(['category' => $category->slug, 'q' => $search])) }}">
+                    <span class="cat-chip-art {{ $image ? 'has-image' : '' }}">@if ($image)<img src="{{ $image }}" alt="" loading="lazy" draggable="false">@else<x-icon :name="$category->icon" :size="15" />@endif</span>
+                    {{ $category->name }} <small>{{ $category->live_count }}</small>
+                </a>
             @endforeach
         </nav>
+        @if ($current && $current->subtitle)<p class="cat-lead">{{ $current->subtitle }}</p>@endif
     @endif
 
     @if ($templates->isEmpty())

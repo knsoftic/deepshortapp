@@ -7,6 +7,8 @@
     $inAdmin = request()->routeIs('admin.*');
     $brand = $site['brand.name'] ?? 'Deep Shot';
     $unreadNotices = $inAdmin ? false : \App\Models\UserNotice::for($user)->where('id', '>', (int) $user->notice_seen_id)->exists();
+    $popupNotice = ($inAdmin || request()->routeIs('studio.*', 'notifications', 'chat')) ? null
+        : \App\Models\UserNotice::for($user)->where('popup', true)->where('id', '>', (int) $user->popup_seen_id)->latest('id')->first();
 
     $nav = $inAdmin ? [
         ['route' => 'admin.dashboard', 'match' => 'admin.dashboard', 'label' => 'Dashboard', 'icon' => 'home'],
@@ -53,7 +55,7 @@
 @endif
 
 @section('body')
-<div class="app {{ $inAdmin ? 'is-admin' : '' }}">
+<div class="app {{ $inAdmin ? 'is-admin' : '' }}" @if ($user->isAdmin()) data-admin-live="{{ route('admin.alerts.live') }}" data-alert-last="{{ (int) \App\Models\AdminAlert::max('id') }}" @endif>
     {{-- Desktop / tablet-landscape sidebar --}}
     <aside class="sidebar">
         <a class="brand" href="{{ $inAdmin ? route('admin.dashboard') : route('home') }}">
@@ -70,7 +72,8 @@
             @foreach ($nav as $item)
                 <a href="{{ route($item['route']) }}" class="side-link {{ $isActive($item['match']) ? 'is-active' : '' }}">
                     <x-icon :name="$item['icon']" :size="20" /> <span>{{ $item['label'] }}</span>
-                    @if (! empty($item['badge']))<span class="count-badge">{{ $item['badge'] }}</span>@endif
+                    @if ($item['route'] === 'admin.chat.index')<span class="count-badge" data-chat-count @if (empty($item['badge'])) hidden @endif>{{ $item['badge'] ?? 0 }}</span>
+                    @elseif (! empty($item['badge']))<span class="count-badge">{{ $item['badge'] }}</span>@endif
                 </a>
             @endforeach
         </nav>
@@ -175,6 +178,10 @@
     </nav>
 </div>
 
+@if ($popupNotice)
+    @include('partials.notice-popup', ['notice' => $popupNotice])
+@endif
+<div class="live-toasts" data-live-toasts aria-live="polite"></div>
 @include('partials.install-sheet', ['auto' => ! request()->routeIs('studio.*', 'admin.*')])
 @include('partials.push-prompt', ['auto' => ! request()->routeIs('studio.*', 'notifications', 'admin.notifications')])
 @push('scripts')<script src="@asset('assets/js/push.js')" defer></script>@endpush

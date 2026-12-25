@@ -19,7 +19,7 @@ class Payments
             }
 
             $plan = $locked->plan;
-            $subscription = $plan && ! $plan->is_free
+            $subscription = $locked->purpose !== 'device_transfer' && $plan && ! $plan->is_free
                 ? Subscriptions::grant($locked->user, $plan, 'Payment '.$locked->reference)
                 : null;
 
@@ -31,7 +31,9 @@ class Payments
                 'reviewed_at' => $reviewer ? now() : null,
             ]);
 
-            if ($locked->user) {
+            if ($locked->purpose === 'device_transfer') {
+                \App\Services\DeviceTransfer::complete($locked);
+            } elseif ($locked->user) {
                 \App\Services\Push\Notices::toUser($locked->user, 'payment', 'Payment approved',
                     $subscription ? "{$locked->plan_name} plan is active until {$subscription->ends_at->format('d M Y')}. Enjoy!" : 'Thank you, your payment was received.', route('account', [], false));
             }

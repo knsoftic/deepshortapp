@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Models\Plan;
 use App\Models\Template;
 use App\Rendering\DesignSanitizer;
 use App\Models\TemplateVersion;
@@ -137,6 +138,9 @@ class TemplateController extends Controller
                 'kit' => AssetController::kitIcons(),
                 'inputTypes' => TemplateFields::TYPES,
                 'dateFormats' => TemplateFields::DATE_FORMATS,
+                'timeFormats' => TemplateFields::TIME_FORMATS,
+                'nameLists' => \App\Rendering\RandomNames::LISTS,
+                'nameStyles' => \App\Rendering\RandomNames::STYLES,
                 'palette' => self::palette(),
                 'brandFonts' => self::brandFonts(),
                 'urls' => [
@@ -150,6 +154,8 @@ class TemplateController extends Controller
                     'kitThumbs' => route('admin.kit.thumbs'),
                     'back' => route('admin.templates.index'),
                     'versions' => route('admin.templates.versions', $template),
+                    'details' => route('admin.templates.details', $template),
+                    'destroy' => route('admin.templates.destroy', $template),
                     'palette' => route('admin.palette'),
                     'brandFonts' => route('admin.brand-fonts'),
                     'export' => route('admin.templates.export', $template->root()),
@@ -168,9 +174,17 @@ class TemplateController extends Controller
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'design' => ['required', 'array'],
         ]);
-        if (! $template->parent_id && Template::nameTaken($data['name'], $template->id)) {
-            return response()->json(['message' => 'Not saved: another template is already called “'.trim($data['name']).'”. Choose a different name.'], 422);
+        $data['name'] = Template::cleanName($data['name']);
+        if ($data['name'] === '') {
+            return response()->json(['message' => 'Not saved: the name cannot be empty.'], 422);
         }
+        if (! $template->parent_id && Template::nameTaken($data['name'], $template->id)) {
+            return response()->json(['message' => 'Not saved: another template is already called “'.$data['name'].'”. Choose a different name.'], 422);
+        }
+        if ($template->parent_id && $template->familyNameTaken($data['name'], $template->id)) {
+            return response()->json(['message' => 'Not saved: this template already has a variant called “'.$data['name'].'”. Choose a different name.'], 422);
+        }
+        $oldName = $template->name;
 
         $design = DesignSanitizer::clean($data['design']);
 
@@ -189,9 +203,10 @@ class TemplateController extends Controller
         ]);
         $template->snapshot($request->user());
 
-        // Variants share the main template's category
+        // Variants share the main template's category (and follow its new name)
         if (! $template->parent_id) {
             $template->variants()->update(['category_id' => $template->category_id]);
+            $template->renameVariantsFrom($oldName);
         }
 
         return response()->json(['ok' => true, 'savedAt' => now()->format('H:i:s'), 'fields' => $design['fields'], 'layers' => $design['layers']]);
@@ -221,13 +236,13 @@ class TemplateController extends Controller
     public function variant(Template $template): JsonResponse|RedirectResponse
     {
         $root = $template->root();
-        $count = $root->variants()->count() + 1;
+        $name = $root->nextVariantName();
 
         $variant = Template::create([
             'parent_id' => $root->id,
             'category_id' => $root->category_id,
-            'name' => mb_substr($root->name.' · Variant '.$count, 0, 120),
-            'slug' => Template::uniqueSlug($root->name.' variant '.$count),
+            'name' => $name,
+            'slug' => Template::uniqueSlug(str_replace(' · ', ' ', $name)),
             'description' => $template->description,
             'width' => $template->width,
             'height' => $template->height,
@@ -235,7 +250,7 @@ class TemplateController extends Controller
             'fields' => $template->fields,
             'layers' => $template->layers,
             'status' => 'draft',
-            'sort' => $count,
+            'sort' => (int) $root->variants()->max('sort') + 1,
         ]);
 
         return request()->expectsJson()
@@ -290,13 +305,138 @@ class TemplateController extends Controller
         return back();
     }
 
-    public function destroy(Template $template): RedirectResponse
+    public function destroy(Request $request, Template $template): JsonResponse|RedirectResponse
     {
-        $wasMain = $template->parent_id === null;
+        if ($template->parent_id === null) {
+            $name = $template->name;
+            $template->delete();
+
+            return $request->expectsJson()
+                ? response()->json(['url' => route('admin.templates.index'), 'message' => 'Template deleted.'])
+                : redirect()->route('admin.templates.index')->with('status', "“{$name}” and its variants deleted.");
+        }
+
+        $root = $template->root();
+        $name = $template->name;
         $template->delete();
 
-        return redirect()->route('admin.templates.index')
-            ->with('status', $wasMain ? 'Template and its variants deleted.' : 'Variant deleted.');
+        return $request->expectsJson()
+            ? response()->json(['url' => route('admin.templates.edit', $root), 'message' => 'Variant deleted.'])
+            : redirect()->route('admin.templates.details', $root)->withFragment('variants')->with('status', "Variant “{$name}” deleted.");
+    }
+
+    /** Details page: name, category, description, status, plans, and every variant of the template. */
+    public function details(Template $template): View
+    {
+        $root = $template->root();
+
+        return view('admin.templates.details', [
+            'template' => $root,
+            'variants' => $root->variants()->get(),
+            'categories' => Category::orderBy('sort')->get(),
+            'plans' => Plan::ordered()->get(),
+            'selectedPlans' => $root->plans()->pluck('plans.id')->all(),
+        ]);
+    }
+
+    /** Save the details page (the main template and the names/status of its variants). */
+    public function saveDetails(Request $request, Template $template): RedirectResponse
+    {
+        $root = $template->root();
+        $variants = $root->variants()->get()->keyBy('id');
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'status' => ['required', 'in:draft,published'],
+            'plans' => ['nullable', 'array'],
+            'plans.*' => ['integer', 'exists:plans,id'],
+            'variants' => ['nullable', 'array', 'max:500'],
+            'variants.*.name' => ['required', 'string', 'max:120'],
+            'variants.*.description' => ['nullable', 'string', 'max:255'],
+            'variants.*.status' => ['required', 'in:draft,published'],
+        ], [
+            'name.required' => 'Type a name for the template.',
+            'variants.*.name.required' => 'Every variant needs a name.',
+        ]);
+
+        $name = Template::cleanName($data['name']);
+        if ($name === '') {
+            return back()->withInput()->withErrors(['name' => 'Type a name for the template.']);
+        }
+        if (Template::nameTaken($name, $root->id)) {
+            return back()->withInput()->withErrors(['name' => "Another template is already called “{$name}”. Choose a different name."]);
+        }
+
+        // Final variant names: what was typed, then "Old name · …" follows a renamed main template
+        $rows = [];
+        $seen = [mb_strtolower($name) => $name];
+        foreach ($variants as $id => $variant) {
+            $row = $data['variants'][$id] ?? null;
+            $vName = $row ? Template::cleanName($row['name']) : $variant->name;
+            if ($vName === '') {
+                return back()->withInput()->withErrors(['variants' => 'Every variant needs a name.']);
+            }
+            if ($name !== $root->name && str_starts_with($vName, $root->name.' · ')) {
+                $vName = mb_substr($name.mb_substr($vName, mb_strlen($root->name)), 0, 120);
+            }
+            $key = mb_strtolower($vName);
+            if (isset($seen[$key])) {
+                return back()->withInput()->withErrors(['variants' => "Two names are “{$vName}”. Give the main template and each variant its own name."]);
+            }
+            $seen[$key] = $vName;
+            $rows[$id] = [
+                'name' => $vName,
+                'description' => $row ? (Template::cleanName($row['description'] ?? '') ?: null) : $variant->description,
+                'status' => $row['status'] ?? $variant->status,
+            ];
+        }
+
+        DB::transaction(function () use ($root, $variants, $rows, $data, $name, $request) {
+            $root->update([
+                'name' => $name,
+                'description' => Template::cleanName($data['description'] ?? '') ?: null,
+                'category_id' => $data['category_id'] ?? null,
+                'status' => $data['status'],
+            ]);
+            foreach ($rows as $id => $row) {
+                $variants[$id]->update($row + ['category_id' => $root->category_id]);
+            }
+            if ($request->boolean('plans_shown')) {
+                $root->plans()->sync($data['plans'] ?? []);
+            }
+        });
+
+        $message = 'Details saved.';
+        if ($data['status'] === 'draft' && collect($rows)->contains('status', 'published')) {
+            $message .= ' Note: the main template is a draft, so users cannot see its variants either.';
+        }
+
+        return redirect()->route('admin.templates.details', $root)->with('status', $message);
+    }
+
+    /** Move a variant one place up or down in its template's list. */
+    public function moveVariant(Request $request, Template $template): RedirectResponse
+    {
+        abort_if($template->parent_id === null, 404);
+        $request->validate(['direction' => ['required', 'in:up,down']]);
+
+        $root = $template->root();
+        $ids = $root->variants()->pluck('id')->all();
+        $at = array_search($template->id, $ids, true);
+        $to = $request->input('direction') === 'up' ? $at - 1 : $at + 1;
+
+        if ($at !== false && isset($ids[$to])) {
+            [$ids[$at], $ids[$to]] = [$ids[$to], $ids[$at]];
+            DB::transaction(function () use ($ids) {
+                foreach ($ids as $i => $id) {
+                    Template::whereKey($id)->update(['sort' => $i + 1]);
+                }
+            });
+        }
+
+        return redirect()->to(route('admin.templates.details', $root).'#variant-'.$template->id);
     }
 
     /** Saved versions of this template, newest first (for the editor's History). */

@@ -47,18 +47,25 @@ class Notices
         return $notice;
     }
 
-    /** An admin's notification to a group: everyone, users with a paid plan, or users without one. */
-    public static function broadcast(User $admin, string $audience, string $title, string $body, string $url): UserNotice
+    /**
+     * An admin's notification: to everyone, users with a paid plan, users without one,
+     * the users of one plan, or one person ($extra['user_id']). $extra may hold
+     * style, details, image, button, popup, expires_at and plan_id.
+     */
+    public static function broadcast(User $admin, string $audience, string $title, string $body, string $url, array $extra = []): UserNotice
     {
-        $notice = UserNotice::create(self::clean([
+        $data = self::clean([
             'audience' => $audience,
             'kind' => 'promo',
             'title' => $title,
             'body' => $body,
             'url' => $url,
             'sent_by' => $admin->id,
-            'phones' => self::phones($audience)->count(),
-        ]));
+        ] + array_intersect_key($extra, array_flip(['user_id', 'plan_id', 'style', 'details', 'image', 'button', 'popup', 'expires_at'])));
+
+        $notice = new UserNotice($data);
+        $notice->phones = self::phones($notice)->count();
+        $notice->save();
 
         defer(fn () => self::deliver(25));
 
@@ -72,14 +79,17 @@ class Notices
             return PushSubscription::where('user_id', $target->user_id);
         }
         $audience = $target instanceof UserNotice ? $target->audience : $target;
+        $planId = $target instanceof UserNotice ? $target->plan_id : null;
         $active = fn ($s) => $s->where('status', 'active')->where('ends_at', '>', now());
 
-        return PushSubscription::whereHas('user', function ($user) use ($audience, $active) {
+        return PushSubscription::whereHas('user', function ($user) use ($audience, $active, $planId) {
             $user->where('status', 'active');
             if ($audience === 'paid') {
                 $user->whereHas('subscriptions', $active);
             } elseif ($audience === 'free') {
                 $user->whereDoesntHave('subscriptions', $active);
+            } elseif ($audience === 'plan') {
+                $user->whereHas('subscriptions', fn ($s) => $active($s)->where('plan_id', $planId ?? 0));
             }
         });
     }
@@ -156,9 +166,16 @@ class Notices
 
     private static function clean(array $data): array
     {
-        foreach (['title' => 80, 'body' => 240, 'url' => 255] as $field => $max) {
+        foreach (['title' => 80, 'body' => 240, 'url' => 255, 'button' => 30] as $field => $max) {
+            if ($field === 'button' && ! isset($data[$field])) {
+                continue;
+            }
             $text = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) ($data[$field] ?? '')) ?? '';
             $data[$field] = mb_substr(trim($text), 0, $max);
+        }
+        if (isset($data['details'])) {
+            // Long text keeps its line breaks, nothing else invisible
+            $data['details'] = mb_substr(trim(preg_replace('/[\x00-\x09\x0B-\x1F\x7F]+/u', ' ', str_replace("\r", '', (string) $data['details'])) ?? ''), 0, 2000) ?: null;
         }
 
         return $data;

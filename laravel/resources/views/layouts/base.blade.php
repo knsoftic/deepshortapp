@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" data-skin="{{ $skin ?? 'blue' }}" data-theme="light">
+@php($darkSkin = \App\Support\Settings::themeIsDark($skin ?? null))
+<html lang="en" data-skin="{{ $skin ?? 'blue' }}" data-theme="{{ $darkSkin ? 'dark' : 'light' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#F6F7F9">
-    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="{{ $darkSkin ? ($skin === 'gold' ? '#0B0B0C' : '#0D1117') : '#F6F7F9' }}">
+    <meta name="color-scheme" content="{{ $darkSkin ? 'dark' : 'light' }}">
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', $site['brand.name'] ?? 'Deep Shot') · {{ $site['brand.name'] ?? 'Deep Shot' }}</title>

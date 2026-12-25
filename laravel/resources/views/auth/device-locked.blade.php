@@ -40,5 +40,75 @@
         </form>
     @endif
 
+    @if ($transferOn)
+        <section class="transfer-card" id="transfer">
+            <div class="transfer-head">
+                <span class="transfer-icon"><x-icon name="phone" :size="20" /></span>
+                <div>
+                    <strong>Move right away · Rs {{ number_format($transferFee) }}</strong>
+                    <small>No waiting for approval: pay the transfer fee and your account moves to this device as soon as the payment is confirmed.</small>
+                </div>
+            </div>
+            @error('transfer')<p class="alert alert-error">{{ $message }}</p>@enderror
+
+            @if ($transferPayment && $transferPayment->status === 'review')
+                <p class="alert alert-info"><x-icon name="clock" :size="18" /> <span>Payment {{ $transferPayment->reference }} (TID {{ $transferPayment->transaction_id }}) is being checked. Your account moves here once it is approved — then log in again on this device.</span></p>
+            @elseif ($transferPayment && $transferPayment->status === 'pending' && $transferPayment->isGateway())
+                <p class="muted small">Payment {{ $transferPayment->reference }} is open. Finish it on the payment page, then press “I have paid”.</p>
+                <div class="transfer-actions">
+                    @if ($url = $transferPayment->meta['create']['payData'] ?? null)
+                        <a class="btn btn-primary" href="{{ $url }}" rel="noopener noreferrer">Open payment page</a>
+                    @endif
+                    <form method="POST" action="{{ route('device.transfer.check') }}">@csrf<button class="btn btn-outline" type="submit">I have paid — check</button></form>
+                </div>
+            @else
+                @if ($gateway)
+                    <form method="POST" action="{{ route('device.transfer.gateway') }}" class="transfer-actions">
+                        @csrf
+                        @foreach ($gateway as $code => $label)
+                            <button class="btn btn-primary" type="submit" name="method" value="{{ $code }}">Pay with {{ $label }}</button>
+                        @endforeach
+                    </form>
+                @endif
+                @if ($accounts)
+                    <details class="transfer-manual" @if ($errors->hasAny(['transaction_id', 'sender_number', 'proof', 'account'])) open @endif>
+                        <summary>{{ $gateway ? 'Or send the fee by hand' : 'Send the fee and add the receipt' }}</summary>
+                        <form method="POST" action="{{ route('device.transfer.manual') }}" enctype="multipart/form-data" class="form">
+                            @csrf
+                            <label class="field">
+                                <span class="field-label">Sent to</span>
+                                <select class="select" name="account">
+                                    @foreach ($accounts as $i => $account)
+                                        <option value="{{ $i }}" @selected((string) old('account') === (string) $i)>{{ $account['method'] }} · {{ $account['title'] }} · {{ $account['number'] }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label class="field">
+                                <span class="field-label">Transaction ID (TID)</span>
+                                <input class="input" name="transaction_id" value="{{ old('transaction_id') }}" maxlength="40" required autocomplete="off">
+                                @error('transaction_id')<span class="field-error">{{ $message }}</span>@enderror
+                            </label>
+                            <label class="field">
+                                <span class="field-label">Number you paid from</span>
+                                <input class="input" name="sender_number" value="{{ old('sender_number') }}" maxlength="25" inputmode="tel" required>
+                                @error('sender_number')<span class="field-error">{{ $message }}</span>@enderror
+                            </label>
+                            <label class="field">
+                                <span class="field-label">Name on that account <small class="muted">(optional)</small></span>
+                                <input class="input" name="sender_name" value="{{ old('sender_name') }}" maxlength="80">
+                            </label>
+                            <label class="field">
+                                <span class="field-label">Payment screenshot @unless ($proofRequired)<small class="muted">(optional)</small>@endunless</span>
+                                <input class="input" type="file" name="proof" accept="image/jpeg,image/png,image/webp" @required($proofRequired)>
+                                @error('proof')<span class="field-error">{{ $message }}</span>@enderror
+                            </label>
+                            <button class="btn btn-primary btn-block" type="submit">Send for approval</button>
+                        </form>
+                    </details>
+                @endif
+            @endif
+        </section>
+    @endif
+
     <p class="auth-switch"><a href="{{ route('login') }}">Back to log in</a></p>
 @endsection

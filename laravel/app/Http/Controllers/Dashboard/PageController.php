@@ -14,7 +14,7 @@ class PageController extends Controller
     {
         return view('pages.home', [
             'subscription' => $request->user()->activeSubscription(),
-            'categories' => Category::active()->get(),
+            'categories' => Category::active()->withLiveCount()->get(),
             'templates' => TemplateController::liveMain()->with('category')->latest('updated_at')->limit(8)->get(),
             'recentDesigns' => $request->user()->designs()->latest()->limit(4)->get(),
         ] + \App\Services\Subscriptions::badges($request->user()));

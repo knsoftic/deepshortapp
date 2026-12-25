@@ -90,7 +90,7 @@ class TemplatePackage
             }
 
             if ($root->category) {
-                $categories[$root->category->slug] = $root->category->only(['slug', 'name', 'icon', 'tone', 'sort', 'is_active']);
+                $categories[$root->category->slug] = $root->category->only(['slug', 'name', 'subtitle', 'icon', 'tone', 'sort', 'is_active']);
             }
             $templates[] = $entry;
             $counts['templates']++;
@@ -432,6 +432,7 @@ class TemplatePackage
             }
             $category = Category::firstOrCreate(['slug' => $slug], [
                 'name' => mb_substr(trim(strip_tags((string) ($item['name'] ?? ''))), 0, 60) ?: ucfirst($slug),
+                'subtitle' => mb_substr(trim(strip_tags((string) ($item['subtitle'] ?? ''))), 0, 80) ?: null,
                 'icon' => in_array($item['icon'] ?? '', CategoryController::ICONS, true) ? $item['icon'] : CategoryController::ICONS[0],
                 'tone' => in_array($item['tone'] ?? '', CategoryController::TONES, true) ? $item['tone'] : 'violet',
                 'sort' => isset($item['sort']) && is_numeric($item['sort']) ? max(0, min(100000, (int) $item['sort'])) : (int) Category::max('sort') + 1,

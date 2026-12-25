@@ -21,6 +21,10 @@
             <select data-family aria-label="Switch variant"></select>
         </label>
         <button class="ed-btn" type="button" data-new-variant title="Copy this design as a new variant"><x-icon name="plus" :size="16" /> <span>Variant</span></button>
+        <a class="ed-icon-btn" data-details data-leave title="Details: name, category, plans, manage variants"><x-icon name="settings" :size="18" /></a>
+        @if ($template->parent_id)
+            <button class="ed-icon-btn ed-danger" type="button" data-delete-variant title="Delete this variant" aria-label="Delete this variant"><x-icon name="trash" :size="18" /></button>
+        @endif
 
         <span class="ed-spacer"></span>
 

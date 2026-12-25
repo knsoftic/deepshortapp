@@ -42,6 +42,16 @@ class Payment extends Model
         return $this->belongsTo(Plan::class);
     }
 
+    public function deviceRequest(): BelongsTo
+    {
+        return $this->belongsTo(DeviceChangeRequest::class, 'device_change_request_id');
+    }
+
+    public function isDeviceTransfer(): bool
+    {
+        return $this->purpose === 'device_transfer';
+    }
+
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
