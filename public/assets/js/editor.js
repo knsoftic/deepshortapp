@@ -938,7 +938,26 @@
             title: isBrand ? 'Remove from brand fonts' : 'Add to brand fonts (shown first in every template)',
             onclick: () => saveBrandFonts(brandFonts.includes(current()) ? brandFonts.filter((k) => k !== current()) : [...brandFonts, current()]),
         }, isBrand ? '★' : '☆');
-        return h('label', { class: 'ed-field ed-wide' }, h('span', {}, 'Font'), h('div', { class: 'ed-font-row' }, select, star));
+
+        // Upload a TTF / OTF right here; it joins the font list and is used at once
+        const fontFile = h('input', { type: 'file', accept: '.ttf,.otf,font/ttf,font/otf', multiple: true, hidden: true });
+        fontFile.addEventListener('change', async () => {
+            const files = Array.from(fontFile.files || []);
+            fontFile.value = '';
+            if (!files.length) return;
+            const bad = files.find((f) => !/\.(ttf|otf)$/i.test(f.name));
+            if (bad) { toast(`“${bad.name}” is not a font. Use TTF or OTF files.`, 'error'); return; }
+            let saved = [];
+            try { saved = await uploadFiles(files); } catch (e) { return; }
+            const fonts = saved.filter((a) => a.kind === 'font');
+            if (!fonts.length) { toast('Use TTF or OTF font files.', 'error'); return; }
+            fonts.forEach((a) => { if (!cfg.fonts.some((f) => f.key === `asset:${a.id}`)) cfg.fonts.push({ key: `asset:${a.id}`, label: a.name }); });
+            apply('font', `asset:${fonts[fonts.length - 1].id}`, { final: true });
+            renderProps();
+            toast(fonts.length > 1 ? `${fonts.length} fonts added` : `Font “${fonts[0].name}” added`, 'success');
+        });
+        const addFont = h('button', { type: 'button', class: 'ed-star ed-font-add', title: 'Upload a font (TTF or OTF)', 'aria-label': 'Upload a font', onclick: () => fontFile.click() }, '+');
+        return h('div', { class: 'ed-field ed-wide' }, h('span', {}, 'Font'), h('div', { class: 'ed-font-row' }, select, star, addFont, fontFile));
     }
 
     function button(label, onclick, cls = '') {

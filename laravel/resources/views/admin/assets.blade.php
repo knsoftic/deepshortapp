@@ -27,7 +27,7 @@
             <strong>Drop files here or click to upload</strong>
             <span class="small">
                 @if ($kind === 'image') PNG, JPG, WEBP or GIF · up to 40 MB · transparent PNGs work great for icons and stickers
-                @elseif ($kind === 'font') TTF or OTF font files · they appear in the editor's font list
+                @elseif ($kind === 'font') TTF or OTF font files · they appear in the editor's font list (you can also press + next to Font in the editor)
                 @else MP4 or WEBM · in the editor you pick the exact frame that goes into the image
                 @endif
             </span>

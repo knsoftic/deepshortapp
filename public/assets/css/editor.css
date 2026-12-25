@@ -578,7 +578,9 @@ textarea.ed-input { height: auto; padding: 7px 8px; resize: vertical; line-heigh
 .ed-mobile-nav { display: none; }
 
 /* Brand fonts: star next to the font menu */
-.ed-font-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
+.ed-font-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px; }
+.ed-font-add { color: var(--primary) !important; font-weight: 700; }
+.ed-font-add:hover { background: color-mix(in srgb, var(--primary) 14%, transparent); }
 .ed-star { width: var(--ed-control-h); border: 0; border-radius: var(--ed-radius-sm); background: var(--surface-2); color: var(--muted) !important; font-size: var(--ed-fs-lg) !important; line-height: 1; cursor: pointer; }
 .ed-star:hover { color: #f5b301 !important; }
 .ed-star.is-on { color: #f5b301 !important; background: rgb(245 179 1 / 14%); }
