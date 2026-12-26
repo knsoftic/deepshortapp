@@ -114,7 +114,9 @@ class HaoxPay
         $params['sign'] = self::sign($params, $secret);
 
         try {
-            $response = Http::timeout(20)->acceptJson()->asJson()
+            // Always IPv4: HaoxPay only accepts the server IP listed in its merchant panel, and that is the
+            // IPv4 address. Without this, a server that also has IPv6 may call over IPv6 and get code -6.
+            $response = Http::timeout(20)->acceptJson()->asJson()->withOptions(['force_ip_resolve' => 'v4'])
                 ->post(rtrim(PaymentSettings::get('gateway_url', 'https://payment.skpay.pro'), '/').$path, $params);
         } catch (Throwable $e) {
             throw new RuntimeException('Could not reach the payment gateway. Please try again in a minute.');

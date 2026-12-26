@@ -123,9 +123,14 @@ class PlansAndPaymentsTest extends TestCase
 
     public function test_gateway_checkout_opens_the_payment_page(): void
     {
-        Http::fake(['payment.skpay.pro/api/pkr/payin/create' => Http::response(['code' => '200', 'msg' => 'SUCCESS', 'data' => [
-            'referenceId' => 'x', 'orderId' => 'HX123', 'payMethod' => '1', 'payData' => 'https://cashier.example/pay/abc',
-        ]])]);
+        $ipVersion = null;
+        Http::fake(['payment.skpay.pro/api/pkr/payin/create' => function ($request, array $options) use (&$ipVersion) {
+            $ipVersion = $options['force_ip_resolve'] ?? null;
+
+            return Http::response(['code' => '200', 'msg' => 'SUCCESS', 'data' => [
+                'referenceId' => 'x', 'orderId' => 'HX123', 'payMethod' => '1', 'payData' => 'https://cashier.example/pay/abc',
+            ]]);
+        }]);
         $user = $this->user();
 
         $response = $this->actingAs($user)->post('/plans/monthly/pay/gateway', ['method' => 'PKR_Easypaisa']);
@@ -137,6 +142,7 @@ class PlansAndPaymentsTest extends TestCase
         Http::assertSent(fn ($request) => $request['amount'] === $payment->amount * 100
             && $request['payMethodCode'] === 'PKR_Easypaisa'
             && $request['sign'] === HaoxPay::sign($request->data(), self::SECRET));
+        $this->assertSame('v4', $ipVersion, 'the gateway only allows the server\'s IPv4 address');
     }
 
     public function test_a_signed_and_confirmed_callback_starts_the_plan_once(): void
