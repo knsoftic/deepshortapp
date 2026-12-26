@@ -58,6 +58,16 @@
                             </select>
                         </label>
                         <div class="setting">
+                            <span class="setting-label">“Show 6 options” button</span>
+                            <input type="hidden" name="options_shown" value="1">
+                            <input type="hidden" name="show_options" value="0">
+                            <label class="switch">
+                                <input type="checkbox" name="show_options" value="1" @checked(old('show_options', $template->show_options ? '1' : '0') === '1')>
+                                <span class="switch-track"></span> Users can see 6 random versions and pick one
+                            </label>
+                            <span class="setting-help">Only shows when the template has a random input (number, name, time, mobile, pick).</span>
+                        </div>
+                        <div class="setting">
                             <span class="setting-label">About</span>
                             <span class="muted small">{{ $template->width }} × {{ $template->height }} px · {{ count($template->layers ?? []) }} layers · {{ count($template->fields ?? []) }} inputs · link name <code>{{ $template->slug }}</code> · changed {{ $template->updated_at?->diffForHumans() }}</span>
                         </div>

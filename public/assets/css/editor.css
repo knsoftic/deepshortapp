@@ -637,3 +637,4 @@ textarea.ed-input { height: auto; padding: 7px 8px; resize: vertical; line-heigh
 }
 
 .ed-icon-btn.ed-danger:hover { color: #E5484D; background: rgba(229, 72, 77, 0.12); }
+.ed-checks { display: grid; gap: 6px; }

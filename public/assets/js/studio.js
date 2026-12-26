@@ -38,7 +38,7 @@
     /* 2. Remember values while switching styles / reloading ------------------- */
     const remember = () => {
         const data = {};
-        $$('input[name^="values["], textarea[name^="values["], select[name^="values["], input[data-photo-token]', form).forEach((el) => { data[el.name] = el.value; });
+        $$('input[name^="values["], textarea[name^="values["], select[name^="values["], input[name^="ranges["], select[name^="ranges["], input[data-photo-token]', form).forEach((el) => { data[el.name] = el.value; });
         try { sessionStorage.setItem(cfg.remember, JSON.stringify(data)); } catch { /* private mode */ }
     };
 
@@ -66,19 +66,42 @@
         const control = dice.closest('.field-control');
         const el = control.querySelector('input, select');
         if (dice.dataset.dice === 'number') {
-            const from = parseFloat(dice.dataset.from), to = parseFloat(dice.dataset.to), dec = Math.max(0, parseInt(dice.dataset.decimals, 10) || 0);
-            const scale = 10 ** dec;
-            const lo = Math.ceil(from * scale), hi = Math.max(lo, Math.floor(to * scale));
-            el.value = ((lo + Math.floor(rand(hi - lo + 1))) / scale).toFixed(dec);
+            // The user's own minimum, maximum and step (boxes under the field)
+            const range = dice.closest('[data-field]').querySelector('[data-num-range]');
+            const read = (sel, fallback) => { const v = parseFloat(String(range?.querySelector(sel)?.value ?? '').replace(/,/g, '')); return Number.isFinite(v) ? v : fallback; };
+            const dec = Math.max(0, parseInt(dice.dataset.decimals, 10) || 0);
+            let from = read('[data-range-from]', parseFloat(dice.dataset.from));
+            let to = read('[data-range-to]', parseFloat(dice.dataset.to));
+            if (from > to) [from, to] = [to, from];
+            const step = Math.max(1 / 10 ** dec, read('[data-range-step]', parseFloat(dice.dataset.step) || 1));
+            const count = Math.floor((to - from) / step + 1e-9);
+            let k = Math.floor(rand(count + 1));
+            if (count > 0 && Math.min(to, from + k * step).toFixed(dec) === el.value) k = (k + 1) % (count + 1);
+            el.value = Math.min(to, from + k * step).toFixed(dec);
         } else if (dice.dataset.dice === 'name') {
             const names = JSON.parse(dice.dataset.names || '[]').filter((n) => n !== el.value);
             if (names.length) el.value = names[Math.floor(rand(names.length))];
         } else if (dice.dataset.dice === 'time') {
+            // The user's own range (From / To under the field); "from" after "to" runs past midnight
             const mins = (t) => { const [hh, mm] = String(t || '').split(':').map(Number); return (hh || 0) * 60 + (mm || 0); };
-            const lo = mins(dice.dataset.from), hi = Math.max(lo, mins(dice.dataset.to));
+            const range = dice.closest('[data-field]').querySelector('[data-time-range]');
+            const lo = mins(range?.querySelector('[data-range-from]').value || dice.dataset.from);
+            let hi = mins(range?.querySelector('[data-range-to]').value || dice.dataset.to);
+            if (hi < lo) hi += 1440;
+            const now = mins(el.value) < lo ? mins(el.value) + 1440 : mins(el.value);
             let m = lo + Math.floor(rand(hi - lo + 1));
-            if (hi > lo && m === mins(el.value)) m = lo + ((m - lo + 1) % (hi - lo + 1));
+            if (hi > lo && m === now) m = lo + ((m - lo + 1) % (hi - lo + 1));
+            m %= 1440;
             el.value = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+        } else if (dice.dataset.dice === 'phone') {
+            // A network code (the chosen network, or any) and 7 random digits
+            const net = dice.closest('[data-field]').querySelector('[data-range-network]');
+            const codes = String(net?.selectedOptions[0]?.dataset.codes || dice.dataset.codes || '').split(',').filter(Boolean);
+            if (codes.length) {
+                let rest = String(1 + Math.floor(rand(9)));
+                for (let i = 0; i < 6; i++) rest += String(Math.floor(rand(10)));
+                el.value = codes[Math.floor(rand(codes.length))] + rest;
+            }
         } else if (dice.dataset.dice === 'pick') {
             const options = [...el.options].filter((o) => o.value !== '' && o.value !== el.value);
             if (options.length) el.value = options[Math.floor(rand(options.length))].value;
@@ -184,6 +207,13 @@
             button.disabled = false;
             label.textContent = idle;
         }
+    });
+
+    /* A new From / To range rolls a new time inside it */
+    form.addEventListener('change', (event) => {
+        if (!event.target.matches('[data-range-from], [data-range-to], [data-range-step], [data-range-network]')) return;
+        const dice = event.target.closest('[data-field]').querySelector('[data-dice="time"], [data-dice="phone"], [data-dice="number"]');
+        if (dice) dice.click();
     });
 
     /* 6. Show options: the design drawn 6 times with new random values; tap one to use it --- */

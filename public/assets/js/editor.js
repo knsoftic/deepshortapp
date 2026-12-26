@@ -1193,26 +1193,27 @@
     const SAMPLE = {
         text: 'Ali Khan', multiline: 'House 12, Street 4\nLahore', number: '100', phone: '+92 300 1234567',
         email: 'name@example.com', date: new Date().toISOString().slice(0, 10), url: 'www.example.com', image: '',
-        time: '21:45', select: '', random_number: '', random_name: '', random_pick: '', random_time: '',
+        time: '21:45', select: '', random_number: '', random_name: '', random_pick: '', random_time: '', random_phone: '',
     };
     const PRESETS = [
         ['Name', 'text', 'Name'], ['Phone', 'phone', 'Phone'], ['Address', 'multiline', 'Address'],
         ['Date', 'date', 'Date'], ['Time', 'time', 'Time'], ['Email', 'email', 'Email'], ['Photo', 'image', 'Photo'],
         ['Choice list', 'select', 'Choice'], ['Random number', 'random_number', 'Number'],
         ['Random name', 'random_name', 'Name'], ['Random pick', 'random_pick', 'Pick'],
-        ['Random time', 'random_time', 'Time'],
+        ['Random time', 'random_time', 'Time'], ['Random mobile', 'random_phone', 'Mobile'],
     ];
     /** Extra settings a new input of this type starts with */
     const EXTRAS = {
         number: () => ({ decimals: -1, grouping: false, prefix: '', suffix: '', from: 1000, to: 100000 }),
-        random_number: () => ({ from: 1000, to: 100000, decimals: 0, grouping: true, prefix: '', suffix: '' }),
+        random_number: () => ({ from: 1000, to: 100000, step: 1, decimals: 0, grouping: true, prefix: '', suffix: '' }),
         select: () => ({ options: ['Option 1', 'Option 2', 'Option 3'] }),
         random_pick: () => ({ options: ['Option 1', 'Option 2', 'Option 3'] }),
         random_name: () => ({ names: 'pk_any', style: 'full' }),
         time: () => ({ format: 'h:i A' }),
         random_time: () => ({ format: 'h:i A', time_from: '09:00', time_to: '18:00' }),
+        random_phone: () => ({ networks: Object.keys(cfg.phoneNetworks || {}), codes: [], phone_format: 'dash', mask: true }),
     };
-    const RANDOM_TYPES = ['random_number', 'random_name', 'random_pick', 'random_time'];
+    const RANDOM_TYPES = ['random_number', 'random_name', 'random_pick', 'random_time', 'random_phone'];
     const keyFrom = (label) => (label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'n$1') || 'input').slice(0, 20);
     const usage = (key) => state.layers.filter((l) => (l.type === 'text' && new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`).test(l.text || '')) || l.bind === key);
 
@@ -1314,8 +1315,8 @@
 
             if (f.type === 'random_number' || f.type === 'number') {
                 if (f.type === 'random_number') {
-                    rows.push(h('p', { class: 'ed-hint' }, 'Every user gets a new random number in this range. They can roll again or type their own (it must stay inside the range).'));
-                    rows.push(row(field('From', numIn('from')), field('To', numIn('to'))));
+                    rows.push(h('p', { class: 'ed-hint' }, 'Starting range and step (e.g. 1,000 to 2,000 in steps of 100). Each user can change minimum, maximum and step on the template page, roll again or type their own amount.'));
+                    rows.push(row(field('Minimum', numIn('from')), field('Maximum', numIn('to')), field('Step', numIn('step'))));
                 }
                 const dec = f.type === 'number' ? { '-1': 'As typed', 0: 'None (12,500)', 1: 'One (12,500.5)', 2: 'Two (12,500.50)' } : { 0: 'None (12,500)', 1: 'One (12,500.5)', 2: 'Two (12,500.50)' };
                 rows.push(row(field('Decimals', pick('decimals', dec, f.type === 'number' ? -1 : 0)), flag('grouping', 'Thousands commas')));
@@ -1332,6 +1333,28 @@
                 if (f.type === 'random_pick') rows.push(h('p', { class: 'ed-hint' }, 'Every user gets one of these at random. They can roll again or choose another from the list.'));
                 rows.push(field('Options (one per line, up to 50)', area));
             }
+            if (f.type === 'random_phone') {
+                rows.push(h('p', { class: 'ed-hint' }, 'Every user gets a random mobile number: a network code (like 0301, 0315, 0333, 0345) and 7 random digits. Users can roll again, choose the network or type their own.'));
+                const nets = h('div', { class: 'ed-checks' }, ...Object.entries(cfg.phoneNetworks || {}).map(([key, n]) => {
+                    const box = h('input', { type: 'checkbox' });
+                    box.checked = (f.networks || []).includes(key);
+                    box.addEventListener('change', () => {
+                        f.networks = Object.keys(cfg.phoneNetworks).filter((k) => (k === key ? box.checked : (f.networks || []).includes(k)));
+                        changed();
+                    });
+                    return h('label', { class: 'ed-toggle' }, box, h('span', { class: 'ed-toggle-track' }), `${n.label} (${n.range})`);
+                }));
+                rows.push(h('div', { class: 'ed-field ed-wide' }, h('span', {}, 'Networks'), nets));
+                const extra = h('input', { class: 'ed-input', maxlength: 200, placeholder: 'e.g. 0355, 0339' });
+                extra.value = (f.codes || []).join(', ');
+                extra.addEventListener('change', () => {
+                    f.codes = [...new Set(extra.value.match(/03\d\d/g) || [])].slice(0, 30);
+                    extra.value = f.codes.join(', ');
+                    changed();
+                });
+                rows.push(field('More codes (optional)', extra));
+                rows.push(row(field('Shown as', pick('phone_format', cfg.phoneFormats || {}, 'dash')), flag('mask', 'Hide middle digits (0301-***5678)')));
+            }
             if (f.type === 'random_time') {
                 const timeIn = (prop) => {
                     const el = h('input', { class: 'ed-input', type: 'time' });
@@ -1339,13 +1362,12 @@
                     el.addEventListener('change', () => {
                         if (!/^\d{2}:\d{2}$/.test(el.value)) { el.value = f[prop]; return; }
                         f[prop] = el.value;
-                        if (f.time_from > f.time_to) [f.time_from, f.time_to] = [f.time_to, f.time_from];
                         changed(true);
                     });
                     return el;
                 };
-                rows.push(h('p', { class: 'ed-hint' }, 'Every user gets a random time in this range (for example 9:10 to 9:50). They can roll again or set their own (it must stay inside the range).'));
-                rows.push(row(field('From', timeIn('time_from')), field('To', timeIn('time_to'))));
+                rows.push(h('p', { class: 'ed-hint' }, 'Starting range (for example 9:10 to 9:50). Each user can change From and To on the template page and gets a random time inside their range. From later than To runs past midnight.'));
+                rows.push(row(field('Starts from', timeIn('time_from')), field('To', timeIn('time_to'))));
             }
             if (f.type === 'random_name') {
                 rows.push(h('p', { class: 'ed-hint' }, 'Every user gets a random name. They can roll again or type their own.'));

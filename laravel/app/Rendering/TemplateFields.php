@@ -28,13 +28,31 @@ class TemplateFields
         'select' => 'Choice (pick from a list)',
         'random_number' => 'Random number (from – to)',
         'random_time' => 'Random time (from – to)',
+        'random_phone' => 'Random mobile number (Pakistan)',
         'random_name' => 'Random name',
         'random_pick' => 'Random pick from my list',
         'image' => 'Photo / image',
     ];
 
     /** Types filled with a fresh random value for every user (they can roll again or type their own). */
-    public const RANDOM = ['random_number', 'random_name', 'random_pick', 'random_time'];
+    public const RANDOM = ['random_number', 'random_name', 'random_pick', 'random_time', 'random_phone'];
+
+    /** Pakistani mobile networks: [name, codes, short label]. The admin can add more codes per input. */
+    public const NETWORKS = [
+        'jazz' => ['Jazz', ['0300', '0301', '0302', '0303', '0304', '0305', '0306', '0307', '0308', '0309', '0320', '0321', '0322', '0323', '0324', '0325'], '0300–0309, 0320–0325'],
+        'zong' => ['Zong', ['0310', '0311', '0312', '0313', '0314', '0315', '0316', '0317', '0318', '0319'], '0310–0319'],
+        'ufone' => ['Ufone', ['0330', '0331', '0332', '0333', '0334', '0335', '0336', '0337'], '0330–0337'],
+        'telenor' => ['Telenor', ['0340', '0341', '0342', '0343', '0344', '0345', '0346', '0347', '0348', '0349'], '0340–0349'],
+    ];
+
+    /** How a mobile number is shown (example for 03012345678). */
+    public const PHONE_FORMATS = [
+        'dash' => '0301-2345678',
+        'space' => '0301 2345678',
+        'plain' => '03012345678',
+        'intl' => '+92 301 2345678',
+        'intl_plain' => '+923012345678',
+    ];
 
     /** PHP time formats for time inputs (label shows an example). */
     public const TIME_FORMATS = [
@@ -108,16 +126,31 @@ class TemplateFields
                     'prefix' => self::text($raw['prefix'] ?? '', 12),
                     'suffix' => self::text($raw['suffix'] ?? '', 16),
                 ];
+                if ($type === 'random_number') {
+                    // Steps: 100 gives 1,000 · 1,100 · 1,200 … (the smallest step follows the decimals)
+                    $field['step'] = self::step($raw['step'] ?? null, $field['decimals']);
+                }
             }
             if ($type === 'select' || $type === 'random_pick') {
                 $field['options'] = self::options($raw['options'] ?? []);
             }
+            if ($type === 'random_phone') {
+                $networks = $raw['networks'] ?? null;
+                $field['networks'] = is_array($networks)
+                    ? array_values(array_intersect(array_keys(self::NETWORKS), array_filter($networks, 'is_string')))
+                    : array_keys(self::NETWORKS);
+                $codes = $raw['codes'] ?? '';
+                $codes = is_array($codes) ? implode(',', array_filter($codes, 'is_scalar')) : (is_scalar($codes) ? (string) $codes : '');
+                preg_match_all('/03\d\d/', $codes, $m);
+                $field['codes'] = array_slice(array_values(array_unique($m[0])), 0, 30);
+                $field['phone_format'] = array_key_exists($raw['phone_format'] ?? '', self::PHONE_FORMATS) ? $raw['phone_format'] : 'dash';
+                $field['mask'] = filter_var($raw['mask'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            }
             if ($type === 'random_time') {
-                // Range like 09:10 – 09:50 (24-hour). A reversed range is swapped.
-                $from = self::time((string) ($raw['time_from'] ?? '')) ? (string) $raw['time_from'] : '09:00';
-                $to = self::time((string) ($raw['time_to'] ?? '')) ? (string) $raw['time_to'] : '18:00';
-                $field['time_from'] = min($from, $to);
-                $field['time_to'] = max($from, $to);
+                // Starting range like 09:10 – 09:50 (24-hour); each user can change it.
+                // "From" later than "to" (23:50 – 00:10) runs past midnight.
+                $field['time_from'] = self::time((string) ($raw['time_from'] ?? '')) ? (string) $raw['time_from'] : '09:00';
+                $field['time_to'] = self::time((string) ($raw['time_to'] ?? '')) ? (string) $raw['time_to'] : '18:00';
                 if ($field['default'] !== '' && ! self::time($field['default'])) {
                     $field['default'] = '';
                 }
@@ -210,12 +243,19 @@ class TemplateFields
     {
         switch ($field['type']) {
             case 'random_number':
-                $scale = 10 ** max(0, $field['decimals'] ?? 0);
-                $n = random_int((int) ceil($field['from'] * $scale), max((int) ceil($field['from'] * $scale), (int) floor($field['to'] * $scale))) / $scale;
+                $decimals = max(0, $field['decimals'] ?? 0);
+                $step = self::step($field['step'] ?? null, $decimals);
+                $count = (int) floor(($field['to'] - $field['from']) / $step + 1e-9);
+                $n = min($field['to'], $field['from'] + random_int(0, max(0, min($count, 1_000_000_000))) * $step);
 
-                return number_format($n, max(0, $field['decimals'] ?? 0), '.', '');
+                return number_format($n, $decimals, '.', '');
+            case 'random_phone':
+                $codes = self::phoneCodes($field);
+
+                return $codes[random_int(0, count($codes) - 1)].random_int(1, 9).str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
             case 'random_time':
-                $minute = random_int(self::minutes($field['time_from']), max(self::minutes($field['time_from']), self::minutes($field['time_to'])));
+                [$from, $to] = self::span($field);
+                $minute = random_int($from, $to) % 1440;
 
                 return sprintf('%02d:%02d', intdiv($minute, 60), $minute % 60);
             case 'random_name':
@@ -237,8 +277,10 @@ class TemplateFields
             'random_name' => RandomNames::sample($field['names'], $field['style']),
             'random_pick', 'select' => $field['options'][0] ?? '',
             'time' => '21:45',
+            'random_phone' => (self::phoneCodes($field)[0] ?? '0300').'1234567',
             'random_time' => (function () use ($field) {
-                $mid = intdiv(self::minutes($field['time_from']) + self::minutes($field['time_to']), 2);
+                [$from, $to] = self::span($field);
+                $mid = intdiv($from + $to, 2) % 1440;
 
                 return sprintf('%02d:%02d', intdiv($mid, 60), $mid % 60);
             })(),
@@ -270,18 +312,10 @@ class TemplateFields
             'email' => filter_var($value, FILTER_VALIDATE_EMAIL) ? null : "{$label} must be an email address.",
             'url' => preg_match('~^(https?://)?[a-z0-9.-]+\.[a-z]{2,}(/\S*)?$~i', $value) ? null : "{$label} must be a website address.",
             'date' => self::date($value) ? null : "{$label} must be a date.",
-            'time' => self::time($value) ? null : "{$label} must be a time.",
-            'random_time' => ! self::time($value)
-                ? "{$label} must be a time."
-                : ($value < $field['time_from'] || $value > $field['time_to']
-                    ? "{$label} must be between ".self::showTime($field['time_from'], $field['format']).' and '.self::showTime($field['time_to'], $field['format']).'.'
-                    : null),
+            'time', 'random_time' => self::time($value) ? null : "{$label} must be a time.",
+            'random_phone' => self::mobile($value) ? null : "{$label} must be a mobile number like 0301-2345678.",
             'select', 'random_pick' => ! ($field['options'] ?? []) || in_array($value, $field['options'], true) ? null : "{$label}: choose one of the options.",
-            'random_number' => self::number($value) === null
-                ? "{$label} must be a number."
-                : (self::number($value) < $field['from'] || self::number($value) > $field['to']
-                    ? "{$label} must be between ".self::plain($field['from']).' and '.self::plain($field['to']).'.'
-                    : null),
+            'random_number' => self::number($value) === null ? "{$label} must be a number." : null,
             default => null,
         };
     }
@@ -291,6 +325,18 @@ class TemplateFields
     {
         if ($field['type'] === 'date' && $value !== '' && ($date = self::date($value))) {
             return $date->format($field['format']);
+        }
+        if ($field['type'] === 'random_phone' && $value !== '' && ($mobile = self::mobile($value))) {
+            [$code, $rest] = [substr($mobile, 0, 4), substr($mobile, 4)];
+            $rest = ($field['mask'] ?? false) ? '***'.substr($rest, 3) : $rest;
+
+            return match ($field['phone_format'] ?? 'dash') {
+                'space' => "{$code} {$rest}",
+                'plain' => $code.$rest,
+                'intl' => '+92 '.substr($code, 1).' '.$rest,
+                'intl_plain' => '+92'.substr($code, 1).$rest,
+                default => "{$code}-{$rest}",
+            };
         }
         if (($field['type'] === 'time' || $field['type'] === 'random_time') && $value !== '' && ($time = self::time($value))) {
             return $time->format($field['format']);
@@ -358,6 +404,110 @@ class TemplateFields
     public static function showTime(string $value, string $format): string
     {
         return ($time = self::time($value)) ? $time->format($format) : $value;
+    }
+
+    /**
+     * A random time input with the range the user chose (["from" => "14:00", "to" => "14:30"]).
+     * Anything that is not a valid time keeps the admin's starting range.
+     */
+    public static function withRange(array $field, mixed $range): array
+    {
+        if ($field['type'] === 'random_number' && is_array($range)) {
+            // The user's own minimum, maximum and step
+            $read = fn (string $k) => is_scalar($range[$k] ?? null) ? self::number((string) $range[$k]) : null;
+            $from = $read('from');
+            $to = $read('to');
+            if ($from !== null) {
+                $field['from'] = max(-1e12, min(1e12, $from));
+            }
+            if ($to !== null) {
+                $field['to'] = max(-1e12, min(1e12, $to));
+            }
+            if ($field['from'] > $field['to']) {
+                [$field['from'], $field['to']] = [$field['to'], $field['from']];
+            }
+            if (($step = $read('step')) !== null) {
+                $field['step'] = self::step($step, max(0, $field['decimals'] ?? 0));
+            }
+
+            return $field;
+        }
+        if ($field['type'] === 'random_phone' && is_array($range)) {
+            // One network the user picked (from the admin's list)
+            $network = $range['network'] ?? '';
+            if (is_string($network) && in_array($network, $field['networks'] ?? [], true)) {
+                $field['networks'] = [$network];
+                $field['codes'] = [];
+            }
+
+            return $field;
+        }
+        if ($field['type'] !== 'random_time' || ! is_array($range)) {
+            return $field;
+        }
+        foreach (['from' => 'time_from', 'to' => 'time_to'] as $in => $key) {
+            $value = is_string($range[$in] ?? null) ? $range[$in] : '';
+            if (self::time($value)) {
+                $field[$key] = $value;
+            }
+        }
+
+        return $field;
+    }
+
+    /** @return array{0: int, 1: int} the range in minutes; "to" passes 1440 when it runs past midnight */
+    private static function span(array $field): array
+    {
+        $from = self::minutes($field['time_from']);
+        $to = self::minutes($field['time_to']);
+
+        return [$from, $to < $from ? $to + 1440 : $to];
+    }
+
+    /** @return list<string> codes a random mobile number can start with (all networks when none are set) */
+    public static function phoneCodes(array $field): array
+    {
+        $codes = [];
+        foreach ($field['networks'] ?? [] as $network) {
+            $codes = array_merge($codes, self::NETWORKS[$network][1] ?? []);
+        }
+        $codes = array_values(array_unique(array_merge($codes, $field['codes'] ?? [])));
+
+        return $codes ?: array_merge(...array_map(fn ($n) => $n[1], array_values(self::NETWORKS)));
+    }
+
+    /** @return array<string, array{0: string, 1: list<string>, 2: string}> the networks this input uses */
+    public static function phoneNetworks(array $field): array
+    {
+        return array_intersect_key(self::NETWORKS, array_flip($field['networks'] ?? []));
+    }
+
+    /** "0301-2345678", "+92 301 2345678" … → "03012345678", or null when it is not a mobile number */
+    private static function mobile(string $value): ?string
+    {
+        $digits = preg_replace('/\D/', '', $value) ?? '';
+        if (strlen($digits) === 12 && str_starts_with($digits, '92')) {
+            $digits = '0'.substr($digits, 2);
+        } elseif (strlen($digits) === 10 && str_starts_with($digits, '3')) {
+            $digits = '0'.$digits;
+        }
+
+        return preg_match('/^03\d{9}$/', $digits) && preg_match('/^[0-9 +()\-]{10,20}$/', trim($value)) ? $digits : null;
+    }
+
+    /** 1234.5 → "1234.5" (plain, for range boxes) */
+    public static function plainNumber(float $n): string
+    {
+        return rtrim(rtrim(number_format($n, 2, '.', ''), '0'), '.');
+    }
+
+    /** A step above zero, at least the smallest the decimals allow (1, 0.1 or 0.01). */
+    private static function step(mixed $value, int $decimals): float
+    {
+        $min = 1 / (10 ** max(0, $decimals));
+        $step = is_numeric($value) ? round((float) $value, 2) : $min;
+
+        return max($min, min(1e12, $step));
     }
 
     /** "09:10" → 550 */

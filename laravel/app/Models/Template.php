@@ -24,6 +24,7 @@ class Template extends Model
         return [
             'layers' => 'array',
             'fields' => 'array',
+            'show_options' => 'boolean',
         ];
     }
 

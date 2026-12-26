@@ -139,6 +139,8 @@ class TemplateController extends Controller
                 'inputTypes' => TemplateFields::TYPES,
                 'dateFormats' => TemplateFields::DATE_FORMATS,
                 'timeFormats' => TemplateFields::TIME_FORMATS,
+                'phoneNetworks' => array_map(fn ($n) => ['label' => $n[0], 'range' => $n[2]], TemplateFields::NETWORKS),
+                'phoneFormats' => TemplateFields::PHONE_FORMATS,
                 'nameLists' => \App\Rendering\RandomNames::LISTS,
                 'nameStyles' => \App\Rendering\RandomNames::STYLES,
                 'palette' => self::palette(),
@@ -399,7 +401,7 @@ class TemplateController extends Controller
                 'description' => Template::cleanName($data['description'] ?? '') ?: null,
                 'category_id' => $data['category_id'] ?? null,
                 'status' => $data['status'],
-            ]);
+            ] + ($request->has('options_shown') ? ['show_options' => $request->boolean('show_options')] : []));
             foreach ($rows as $id => $row) {
                 $variants[$id]->update($row + ['category_id' => $root->category_id]);
             }

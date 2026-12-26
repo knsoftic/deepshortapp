@@ -66,7 +66,7 @@ class TemplateController extends Controller
             // Bigger exports come with a plan; watermarked images are 1x only
             'scales' => $entitled ? TemplateRenderer::scalesFor($active->design()) : [1],
             'livePreview' => self::livePreview($request->user()),
-            'showOptions' => self::optionsOn($request->user(), $active->inputs()),
+            'showOptions' => self::optionsOn($request->user(), $active->inputs(), $root),
         ]);
     }
 
@@ -109,13 +109,14 @@ class TemplateController extends Controller
         $user = $request->user();
         $template = $this->liveTemplate($slug, $user);
         $fields = $template->inputs();
-        abort_unless(self::optionsOn($user, $fields), 404);
+        abort_unless(self::optionsOn($user, $fields, $template->root()), 404);
 
         if (! self::takePreviews($user, self::OPTIONS)) {
             return response()->json(['message' => 'Preview limit for today reached. Press Generate to make your image.'], 429);
         }
 
         $input = (array) $request->input('values', []);
+        $ranges = (array) $request->input('ranges', []);
         $tokens = (array) $request->input('photos', []);
         $design = $template->design();
         $options = [];
@@ -123,7 +124,7 @@ class TemplateController extends Controller
             $rolled = [];
             foreach ($fields as $field) {
                 if (in_array($field['type'], TemplateFields::RANDOM, true)) {
-                    $rolled[$field['key']] = TemplateFields::random($field);
+                    $rolled[$field['key']] = TemplateFields::random(TemplateFields::withRange($field, $ranges[$field['key']] ?? null));
                 }
             }
             [$values, $photos] = TemplateFields::resolve($fields, $rolled + $input, $tokens, $user, false);
@@ -149,11 +150,14 @@ class TemplateController extends Controller
     public const OPTIONS = 6;
 
     /** Whether this template page gets the "Show options" button (needs a random input). */
-    public static function optionsOn(User $user, array $fields): bool
+    public static function optionsOn(User $user, array $fields, ?Template $root = null): bool
     {
         $random = collect($fields)->contains(fn ($f) => in_array($f['type'], TemplateFields::RANDOM, true));
+        if (! $random || ($root && ! $root->show_options)) {
+            return false;
+        }
 
-        return $random && ($user->isAdmin() || (string) Settings::get('studio.options') === '1');
+        return $user->isAdmin() || (string) Settings::get('studio.options') === '1';
     }
 
     /** Count previews toward the daily limit; false once it is used up. Admins are not limited. */

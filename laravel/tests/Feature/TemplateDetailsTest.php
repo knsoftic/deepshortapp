@@ -173,7 +173,7 @@ class TemplateDetailsTest extends TestCase
         $this->assertSame(['amount' => 'Rs 2,500', 'who' => 'Sara', 'pick' => 'Blue', 'size' => 'M', 'at' => '21:05', 'n' => '1,234.50 pcs'], $values);
 
         try {
-            TemplateFields::resolve($fields, ['amount' => '99', 'pick' => 'Green', 'size' => 'XL', 'at' => '24:10'], [], $user, true);
+            TemplateFields::resolve($fields, ['amount' => 'lots', 'pick' => 'Green', 'size' => 'XL', 'at' => '24:10'], [], $user, true);
             $this->fail('invalid values must be refused');
         } catch (\Illuminate\Validation\ValidationException $e) {
             $this->assertEqualsCanonicalizing(['values.amount', 'values.pick', 'values.size', 'values.at'], array_keys($e->errors()));
@@ -215,20 +215,25 @@ class TemplateDetailsTest extends TestCase
         $this->actingAs($user->fresh())->get('/')->assertSee('data-skin="emerald"', false);
         $this->actingAs($user)->put(route('account.theme'), ['theme' => 'rose'])->assertNotFound();
     }
-    public function test_random_time_stays_in_its_range_and_options_show_six_picks(): void
+    public function test_users_pick_their_own_random_time_range_and_options_show_six_picks(): void
     {
-        [$at] = TemplateFields::clean([['key' => 'at', 'label' => 'Time', 'type' => 'random_time', 'time_from' => '09:50', 'time_to' => '09:10', 'format' => 'g:i A']]);
-        $this->assertSame(['09:10', '09:50'], [$at['time_from'], $at['time_to']], 'a reversed range is swapped');
+        [$at] = TemplateFields::clean([['key' => 'at', 'label' => 'Time', 'type' => 'random_time', 'time_from' => '09:10', 'time_to' => '09:50', 'format' => 'g:i A']]);
         for ($i = 0; $i < 30; $i++) {
-            $value = TemplateFields::initial($at);
-            $this->assertMatchesRegularExpression('/^09:(1\d|[2-4]\d|50)$/', $value);
+            $this->assertMatchesRegularExpression('/^09:(1\d|[2-4]\d|50)$/', TemplateFields::initial($at));
         }
+        // The user's own range wins; a range past midnight works; junk keeps the starting range
+        $night = TemplateFields::withRange($at, ['from' => '23:55', 'to' => '00:05']);
+        for ($i = 0; $i < 30; $i++) {
+            $this->assertMatchesRegularExpression('/^(23:5[5-9]|00:0[0-5])$/', TemplateFields::random($night));
+        }
+        $this->assertSame(['09:10', '09:50'], array_values(array_intersect_key(TemplateFields::withRange($at, ['from' => '<b>', 'to' => '25:99']), ['time_from' => 1, 'time_to' => 1])));
+
         $user = $this->user('user');
-        [$values] = TemplateFields::resolve([$at], ['at' => '09:25'], [], $user, true);
-        $this->assertSame(['at' => '9:25 AM'], $values);
+        [$values] = TemplateFields::resolve([$at], ['at' => '15:25'], [], $user, true);
+        $this->assertSame(['at' => '3:25 PM'], $values, 'any exact time the user sets is fine');
         try {
-            TemplateFields::resolve([$at], ['at' => '10:00'], [], $user, true);
-            $this->fail('a time outside the range must be refused');
+            TemplateFields::resolve([$at], ['at' => '24:10'], [], $user, true);
+            $this->fail('a broken time must be refused');
         } catch (\Illuminate\Validation\ValidationException $e) {
             $this->assertArrayHasKey('values.at', $e->errors());
         }
@@ -241,14 +246,14 @@ class TemplateDetailsTest extends TestCase
         $template->plans()->sync(Plan::pluck('id'));
 
         $this->actingAs($user)->get(route('studio.show', $template->slug))->assertOk()
-            ->assertSee('data-dice="time"', false)->assertSee('data-options', false)->assertSee('Show 6 options');
+            ->assertSee('data-dice="time"', false)->assertSee('name="ranges[at][from]" value="09:10"', false)->assertSee('data-options', false)->assertSee('Show 6 options');
 
-        $json = $this->actingAs($user)->postJson(route('studio.options', $template->slug), ['values' => ['name' => 'Ali', 'at' => '09:30']])->assertOk()->json('options');
+        $json = $this->actingAs($user)->postJson(route('studio.options', $template->slug), ['values' => ['name' => 'Ali', 'at' => '09:30'], 'ranges' => ['at' => ['from' => '14:00', 'to' => '14:05']]])->assertOk()->json('options');
         $this->assertCount(6, $json);
         foreach ($json as $option) {
             $this->assertStringStartsWith('data:image/jpeg;base64,', $option['image']);
             $this->assertSame(['at'], array_keys($option['values']), 'only random inputs change');
-            $this->assertTrue($option['values']['at'] >= '09:10' && $option['values']['at'] <= '09:50');
+            $this->assertTrue($option['values']['at'] >= '14:00' && $option['values']['at'] <= '14:05', 'options use the range the user chose');
         }
 
         // A template without random inputs has no options; the admin can switch the button off
@@ -257,6 +262,76 @@ class TemplateDetailsTest extends TestCase
         $plain->plans()->sync(Plan::pluck('id'));
         $this->actingAs($user)->postJson(route('studio.options', $plain->slug))->assertNotFound();
         \App\Support\Settings::save(['studio.options' => '0']);
+        $this->actingAs($user)->get(route('studio.show', $template->slug))->assertOk()->assertDontSee('Show 6 options');
+        $this->actingAs($user)->postJson(route('studio.options', $template->slug))->assertNotFound();
+    }
+    public function test_random_mobile_numbers_use_real_network_codes(): void
+    {
+        [$mobile] = TemplateFields::clean([['key' => 'mobile', 'label' => 'Mobile', 'type' => 'random_phone', 'networks' => ['jazz', 'zong', 'hack'], 'codes' => '0355, junk', 'phone_format' => 'dash', 'mask' => true]]);
+        $this->assertSame(['jazz', 'zong'], $mobile['networks']);
+        $this->assertSame(['0355'], $mobile['codes']);
+        $allowed = array_merge(TemplateFields::NETWORKS['jazz'][1], TemplateFields::NETWORKS['zong'][1], ['0355']);
+        for ($i = 0; $i < 40; $i++) {
+            $value = TemplateFields::initial($mobile);
+            $this->assertMatchesRegularExpression('/^03\d{2}[1-9]\d{6}$/', $value);
+            $this->assertContains(substr($value, 0, 4), $allowed);
+        }
+        // The user picks one network
+        $zong = TemplateFields::withRange($mobile, ['network' => 'zong']);
+        for ($i = 0; $i < 20; $i++) {
+            $this->assertContains(substr(TemplateFields::random($zong), 0, 4), TemplateFields::NETWORKS['zong'][1]);
+        }
+        $this->assertSame($mobile, TemplateFields::withRange($mobile, ['network' => 'telenor']), 'a network the admin did not allow is ignored');
+
+        $user = $this->user('user');
+        [$values] = TemplateFields::resolve([$mobile], ['mobile' => '+92 301 2345678'], [], $user, true);
+        $this->assertSame(['mobile' => '0301-***5678'], $values, 'formatted and masked');
+        [[$intl]] = [TemplateFields::clean([['key' => 'm', 'type' => 'random_phone', 'phone_format' => 'intl']])];
+        $this->assertSame(['m' => '+92 345 1234567'], TemplateFields::resolve([$intl], ['m' => '03451234567'], [], $user, true)[0]);
+        try {
+            TemplateFields::resolve([$mobile], ['mobile' => '12345'], [], $user, true);
+            $this->fail('not a mobile number');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertArrayHasKey('values.mobile', $e->errors());
+        }
+
+        $template = Template::create(['name' => 'Call', 'slug' => 'call', 'width' => 200, 'height' => 200, 'status' => 'published', 'layers' => [], 'fields' => [$mobile]]);
+        $template->plans()->sync(Plan::pluck('id'));
+        $this->actingAs($user)->get(route('studio.show', $template->slug))->assertOk()
+            ->assertSee('data-dice="phone"', false)->assertSee('name="ranges[mobile][network]"', false)->assertSee('Zong (0310–0319)');
+        $json = $this->actingAs($user)->postJson(route('studio.options', $template->slug), ['ranges' => ['mobile' => ['network' => 'jazz']]])->assertOk()->json('options');
+        foreach ($json as $option) {
+            $this->assertContains(substr($option['values']['mobile'], 0, 4), TemplateFields::NETWORKS['jazz'][1]);
+        }
+    }
+    public function test_users_set_amount_minimum_maximum_and_step_and_admin_can_hide_options(): void
+    {
+        [$amount] = TemplateFields::clean([['key' => 'amount', 'label' => 'Amount', 'type' => 'random_number', 'from' => 1000, 'to' => 2000, 'step' => 100, 'decimals' => 0]]);
+        $this->assertSame(100.0, (float) $amount['step']);
+        for ($i = 0; $i < 40; $i++) {
+            $value = (int) TemplateFields::random($amount);
+            $this->assertTrue($value >= 1000 && $value <= 2000 && $value % 100 === 0, "{$value} is in steps of 100");
+        }
+        $mine = TemplateFields::withRange($amount, ['from' => '5,000', 'to' => '2500', 'step' => '500']);
+        for ($i = 0; $i < 30; $i++) {
+            $this->assertContains((int) TemplateFields::random($mine), [2500, 3000, 3500, 4000, 4500, 5000]);
+        }
+        $this->assertSame(1.0, (float) TemplateFields::withRange($amount, ['step' => '-4'])['step'], 'a step is never below the smallest');
+
+        $template = Template::create(['name' => 'Bill', 'slug' => 'bill', 'width' => 200, 'height' => 200, 'status' => 'published', 'layers' => [], 'fields' => [$amount]]);
+        $template->plans()->sync(Plan::pluck('id'));
+        $user = $this->user('user');
+        $this->actingAs($user)->get(route('studio.show', $template->slug))->assertOk()
+            ->assertSee('name="ranges[amount][step]" value="100"', false)->assertSee('Show 6 options');
+        $json = $this->actingAs($user)->postJson(route('studio.options', $template->slug), ['ranges' => ['amount' => ['from' => '700', 'to' => '1000', 'step' => '150']]])->assertOk()->json('options');
+        foreach ($json as $option) {
+            $this->assertContains((int) $option['values']['amount'], [700, 850, 1000]);
+        }
+
+        // The admin hides the options for this one template
+        $admin = $this->user();
+        $this->actingAs($admin)->put(route('admin.templates.details.save', $template), ['name' => 'Bill', 'status' => 'published', 'options_shown' => '1', 'show_options' => '0'])->assertSessionHasNoErrors();
+        $this->assertFalse($template->fresh()->show_options);
         $this->actingAs($user)->get(route('studio.show', $template->slug))->assertOk()->assertDontSee('Show 6 options');
         $this->actingAs($user)->postJson(route('studio.options', $template->slug))->assertNotFound();
     }

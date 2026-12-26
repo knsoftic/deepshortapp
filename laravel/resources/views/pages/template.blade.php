@@ -93,6 +93,7 @@
                                 [$type, $mode, $auto] = match ($field['type']) {
                                     'number', 'random_number' => ['text', 'decimal', 'off'],
                                     'phone' => ['tel', 'tel', 'tel'],
+                                    'random_phone' => ['tel', 'tel', 'off'],
                                     'email' => ['email', 'email', 'email'],
                                     'date' => ['date', null, 'off'],
                                     'time', 'random_time' => ['time', null, 'off'],
@@ -100,7 +101,8 @@
                                     default => ['text', null, 'off'],
                                 };
                                 $dice = match ($field['type']) {
-                                    'random_number' => ['data-dice' => 'number', 'data-from' => $field['from'], 'data-to' => $field['to'], 'data-decimals' => $field['decimals']],
+                                    'random_number' => ['data-dice' => 'number', 'data-from' => $field['from'], 'data-to' => $field['to'], 'data-step' => $field['step'] ?? 1, 'data-decimals' => $field['decimals']],
+                                    'random_phone' => ['data-dice' => 'phone', 'data-codes' => implode(',', \App\Rendering\TemplateFields::phoneCodes($field))],
                                     'random_time' => ['data-dice' => 'time', 'data-from' => $field['time_from'], 'data-to' => $field['time_to']],
                                     'random_name' => ['data-dice' => 'name', 'data-names' => json_encode(\App\Rendering\RandomNames::many($field['names'], $field['style']))],
                                     default => null,
@@ -113,8 +115,35 @@
                                     <button class="field-dice" type="button" @foreach ($dice as $attr => $val) {{ $attr }}="{{ $val }}" @endforeach title="Roll a new random value" aria-label="Roll a new random value"><x-icon name="refresh" :size="18" /></button>
                                 @endif
                             </div>
-                            @if ($field['type'] === 'random_time')<p class="field-hint">Random time from {{ \App\Rendering\TemplateFields::showTime($field['time_from'], $field['format']) }} to {{ \App\Rendering\TemplateFields::showTime($field['time_to'], $field['format']) }} — tap the arrows for a new one, or set your own.</p>@endif
-                            @if ($field['type'] === 'random_number')<p class="field-hint">Random from {{ number_format($field['from'], max(0, $field['decimals'])) }} to {{ number_format($field['to'], max(0, $field['decimals'])) }} — tap the arrows for a new one, or type your own.</p>@endif
+                            @if ($field['type'] === 'random_phone' && count($field['networks']) > 1)
+                                <div class="time-range">
+                                    <span>Network</span>
+                                    <select name="ranges[{{ $field['key'] }}][network]" aria-label="{{ $field['label'] }}: network" data-range-network>
+                                        <option value="" data-codes="{{ implode(',', \App\Rendering\TemplateFields::phoneCodes($field)) }}">Any network</option>
+                                        @foreach (\App\Rendering\TemplateFields::phoneNetworks($field) as $netKey => $net)
+                                            <option value="{{ $netKey }}" data-codes="{{ implode(',', $net[1]) }}">{{ $net[0] }} ({{ $net[2] }})</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @endif
+                            @if ($field['type'] === 'random_phone')<p class="field-hint">A random number with a real network code — tap the arrows for a new one, or type your own.</p>@endif
+                            @if ($field['type'] === 'random_time')
+                                <div class="time-range" data-time-range>
+                                    <span>Random between</span>
+                                    <input type="time" name="ranges[{{ $field['key'] }}][from]" value="{{ $field['time_from'] }}" aria-label="{{ $field['label'] }}: random from" data-range-from>
+                                    <span>and</span>
+                                    <input type="time" name="ranges[{{ $field['key'] }}][to]" value="{{ $field['time_to'] }}" aria-label="{{ $field['label'] }}: random to" data-range-to>
+                                </div>
+                                <p class="field-hint">Set your own range — the arrows{{ $showOptions ? " and the 6 options" : "" }} pick a time inside it. You can also type an exact time above.</p>
+                            @endif
+                            @if ($field['type'] === 'random_number')
+                                <div class="time-range num-range" data-num-range>
+                                    <label><span>Minimum</span><input type="text" inputmode="decimal" maxlength="16" name="ranges[{{ $field['key'] }}][from]" value="{{ \App\Rendering\TemplateFields::plainNumber($field['from']) }}" data-range-from></label>
+                                    <label><span>Maximum</span><input type="text" inputmode="decimal" maxlength="16" name="ranges[{{ $field['key'] }}][to]" value="{{ \App\Rendering\TemplateFields::plainNumber($field['to']) }}" data-range-to></label>
+                                    <label><span>Step</span><input type="text" inputmode="decimal" maxlength="16" name="ranges[{{ $field['key'] }}][step]" value="{{ \App\Rendering\TemplateFields::plainNumber($field['step'] ?? 1) }}" data-range-step></label>
+                                </div>
+                                <p class="field-hint">Step 100 gives 1,000 · 1,100 · 1,200 … The arrows{{ $showOptions ? ' and the 6 options' : '' }} pick inside your range, or type your own amount.</p>
+                            @endif
                         @endif
                         <p class="field-error" data-error hidden></p>
                     </div>
