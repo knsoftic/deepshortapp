@@ -216,16 +216,27 @@
         if (dice) dice.click();
     });
 
-    /* 6. Show options: the design drawn 6 times with new random values; tap one to use it --- */
+    /* 6. Show options: the design drawn 6 times with new random values.
+       Tap the ones you like: use one in the form, or download the picked ones. Each download is a
+       normal Generate (plan check, watermark rules, saved in My Designs), one after another. */
     const optionsBtn = $('[data-options]');
     const sheet = $('[data-options-sheet]');
     if (optionsBtn && sheet && cfg.options) {
         const grid = $('[data-options-grid]', sheet);
         const more = $('[data-options-more]', sheet);
-        let loading = false;
+        const allBtn = $('[data-options-all]', sheet);
+        const useBtn = $('[data-options-use]', sheet);
+        const getBtn = $('[data-options-download]', sheet);
+        const status = $('[data-options-status]', sheet);
+        const done = $('[data-options-done]', sheet);
+        const isImage = (src) => /^data:image\/jpeg;base64,/.test(src || '');
+        let items = [];
+        let picked = new Set();
+        let busy = false;
 
         const open = () => { if (!sheet.open) { if (sheet.showModal) sheet.showModal(); else sheet.setAttribute('open', ''); } };
-        const close = () => { if (sheet.close) sheet.close(); else sheet.removeAttribute('open'); };
+        const close = () => { if (busy) return; if (sheet.close) sheet.close(); else sheet.removeAttribute('open'); };
+        const say = (text) => { status.textContent = text || ''; };
         const placeholders = () => Array.from({ length: 6 }, () => {
             const tile = document.createElement('div');
             tile.className = 'option-tile is-loading';
@@ -235,15 +246,39 @@
             return tile;
         });
 
-        const use = (option) => {
+        const refresh = () => {
+            $$('.option-tile[data-index]', grid).forEach((tile) => {
+                const on = picked.has(Number(tile.dataset.index));
+                tile.classList.toggle('is-picked', on);
+                tile.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            const n = picked.size;
+            allBtn.textContent = items.length && n === items.length ? 'Clear' : 'Select all';
+            allBtn.disabled = busy || !items.length;
+            useBtn.disabled = busy || n !== 1;
+            if (getBtn) {
+                getBtn.disabled = busy || n === 0;
+                $('span', getBtn).textContent = n ? `Download ${n}` : 'Download';
+            }
+            more.disabled = busy;
+            if (!busy) say(n ? `${n} selected` : 'Tap the ones you like');
+        };
+
+        const fill = (option) => {
             Object.entries(option.values || {}).forEach(([key, value]) => {
                 const el = form.elements.namedItem(`values[${key}]`);
                 if (!el || typeof value !== 'string') return;
                 el.value = value;
                 el.dispatchEvent(new Event('input', { bubbles: true }));
             });
+        };
+
+        const use = () => {
+            const option = items[[...picked][0]];
+            if (!option) return;
+            fill(option);
             // When the picture area is not live, show the chosen (watermarked) version there
-            if (!$('[data-busy]') && stage && /^data:image\/jpeg;base64,/.test(option.image)) {
+            if (!$('[data-busy]') && stage && isImage(option.image)) {
                 stage.src = option.image;
                 const note = $('[data-sample-note]');
                 if (note) note.hidden = true;
@@ -253,46 +288,130 @@
         };
 
         const load = async () => {
-            if (loading) return;
-            loading = true;
-            more.disabled = true;
+            if (busy) return;
+            busy = true;
+            items = [];
+            picked = new Set();
+            done.hidden = true;
+            done.replaceChildren();
             optionsBtn.disabled = true;
             showError('');
             grid.replaceChildren(...placeholders());
+            refresh();
+            say('Making 6 versions…');
             open();
             try {
                 const response = await post(cfg.options, new FormData(form));
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(data.message || failText(response.status));
-                const items = Array.isArray(data.options) ? data.options : [];
+                items = (Array.isArray(data.options) ? data.options : []).filter((o) => isImage(o.image));
                 grid.replaceChildren(...items.map((option, i) => {
                     const tile = document.createElement('button');
                     tile.type = 'button';
                     tile.className = 'option-tile';
-                    tile.setAttribute('aria-label', `Use option ${i + 1}`);
+                    tile.dataset.index = String(i);
+                    tile.setAttribute('aria-label', `Option ${i + 1}`);
                     const img = document.createElement('img');
                     img.alt = `Option ${i + 1}`;
                     img.draggable = false;
-                    if (/^data:image\/jpeg;base64,/.test(option.image || '')) img.src = option.image;
+                    img.src = option.image;
                     const num = document.createElement('span');
                     num.className = 'option-num';
                     num.textContent = String(i + 1);
-                    tile.append(img, num);
-                    tile.addEventListener('click', () => use(option));
+                    const tick = document.createElement('span');
+                    tick.className = 'option-tick';
+                    tick.textContent = '✓';
+                    tile.append(img, num, tick);
+                    tile.addEventListener('click', () => {
+                        if (busy) return;
+                        if (picked.has(i)) picked.delete(i); else picked.add(i);
+                        refresh();
+                    });
+                    tile.addEventListener('dblclick', () => { picked = new Set([i]); use(); });
                     return tile;
                 }));
+                busy = false;
+                refresh();
             } catch (error) {
+                busy = false;
                 close();
                 showError(error.message);
             } finally {
-                loading = false;
-                more.disabled = false;
+                busy = false;
                 optionsBtn.disabled = false;
+                refresh();
             }
+        };
+
+        const saveFile = (url) => {
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '';
+            a.rel = 'noopener';
+            document.body.append(a);
+            a.click();
+            a.remove();
+        };
+        const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+        const download = async () => {
+            if (busy || !getBtn || !picked.size) return;
+            busy = true;
+            refresh();
+            const list = [...picked].sort((a, b) => a - b);
+            const made = [];
+            let problem = '';
+            for (const [n, index] of list.entries()) {
+                say(`Making ${n + 1} of ${list.length}…`);
+                const body = new FormData(form);
+                Object.entries(items[index].values || {}).forEach(([key, value]) => { if (typeof value === 'string') body.set(`values[${key}]`, value); });
+                try {
+                    const response = await post(cfg.generate, body);
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        problem = data.message || Object.values(data.errors || {})[0]?.[0] || failText(response.status);
+                        break;
+                    }
+                    made.push({ index, ...data });
+                    saveFile(data.download);
+                    if (n < list.length - 1) await wait(900);
+                } catch {
+                    problem = 'Connection problem. Please try again.';
+                    break;
+                }
+            }
+            busy = false;
+            refresh();
+            // A list too, in case the browser held back some downloads
+            if (made.length) {
+                const title = document.createElement('p');
+                title.className = 'options-done-title';
+                title.textContent = `${made.length} image${made.length > 1 ? 's' : ''} ready — also saved in My Designs.`;
+                const links = made.map((item) => {
+                    const a = document.createElement('a');
+                    a.className = 'btn btn-outline btn-sm';
+                    a.href = item.download;
+                    a.textContent = `Download ${item.index + 1}`;
+                    return a;
+                });
+                const row = document.createElement('div');
+                row.className = 'row wrap';
+                row.append(...links);
+                done.replaceChildren(title, row);
+                done.hidden = false;
+            }
+            say(problem || `${made.length} downloaded`);
         };
 
         optionsBtn.addEventListener('click', load);
         more.addEventListener('click', load);
+        allBtn.addEventListener('click', () => {
+            picked = picked.size === items.length ? new Set() : new Set(items.map((_, i) => i));
+            refresh();
+        });
+        useBtn.addEventListener('click', use);
+        getBtn?.addEventListener('click', download);
+        sheet.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
         sheet.addEventListener('click', (event) => {
             if (event.target === sheet || event.target.closest('[data-options-close]')) close();
         });

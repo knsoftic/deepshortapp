@@ -219,14 +219,23 @@
         <dialog class="options-dialog" data-options-sheet aria-labelledby="options-title">
             <header class="options-head">
                 <div>
-                    <h3 id="options-title">Pick the one you like</h3>
-                    <small class="muted">Small watermarked previews. Tap one to use its values, then press Generate.</small>
+                    <h3 id="options-title">Pick the ones you like</h3>
+                    <small class="muted">Small watermarked previews. Tap to select. Use one in the form{{ $canUse ? ', or download the ones you picked (each is saved in My Designs)' : '' }}.</small>
                 </div>
                 <button type="button" class="icon-btn" data-options-close aria-label="Close"><x-icon name="x" :size="20" /></button>
             </header>
             <div class="options-grid" data-options-grid></div>
+            <div class="options-done" data-options-done hidden></div>
             <footer class="options-foot">
-                <button type="button" class="btn btn-outline" data-options-more><x-icon name="refresh" :size="18" /> <span>Show 6 more</span></button>
+                <span class="options-status" data-options-status aria-live="polite"></span>
+                <div class="options-actions">
+                    <button type="button" class="btn btn-ghost btn-sm" data-options-all>Select all</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-options-more><x-icon name="refresh" :size="16" /> 6 more</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-options-use disabled>Use in form</button>
+                    @if ($canUse)
+                        <button type="button" class="btn btn-primary btn-sm" data-options-download disabled><x-icon name="download" :size="16" /> <span>Download</span></button>
+                    @endif
+                </div>
             </footer>
         </dialog>
     @endif

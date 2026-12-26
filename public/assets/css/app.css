@@ -1383,7 +1383,14 @@ button.option-tile:hover, button.option-tile:focus-visible { border-color: var(-
 button.option-tile:active { transform: scale(.98); }
 .option-tile.is-loading { cursor: default; aspect-ratio: 4 / 5; }
 .option-num { position: absolute; top: 8px; left: 8px; min-width: 26px; height: 26px; padding: 0 7px; display: grid; place-items: center; border-radius: 999px; background: var(--primary); color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 2px 8px rgb(0 0 0 / 25%); }
-.options-foot { position: sticky; bottom: 0; display: flex; justify-content: center; padding: 10px 16px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+.options-foot { position: sticky; bottom: 0; display: grid; gap: 8px; padding: 10px 16px 14px; background: var(--surface); border-top: 1px solid var(--border); }
+.options-status { font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
+.options-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.option-tick { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 999px; border: 2px solid #fff; background: rgb(0 0 0 / 30%); color: transparent; font-size: 15px; font-weight: 800; box-shadow: 0 2px 8px rgb(0 0 0 / 25%); transition: background .15s ease, color .15s ease; }
+.option-tile.is-picked { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 35%, transparent); }
+.option-tile.is-picked .option-tick { background: var(--primary); color: #fff; }
+.options-done { display: grid; gap: 8px; margin: 0 16px 12px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.options-done-title { margin: 0; font-weight: 600; }
 
 /* Random time: the user's own From / To range */
 .time-range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; font-size: var(--fs-sm, 13px); color: var(--muted); }
