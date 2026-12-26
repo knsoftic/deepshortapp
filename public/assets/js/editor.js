@@ -68,6 +68,11 @@
         alignB: '<path d="M3 20h18"/><rect x="6" y="5" width="4" height="12" rx="1"/><rect x="14" y="10" width="4" height="7" rx="1"/>',
         tLeft: '<path d="M4 6h16M4 12h10M4 18h14"/>', tCenter: '<path d="M4 6h16M7 12h10M5 18h14"/>', tRight: '<path d="M4 6h16M10 12h10M6 18h14"/>',
         vTop: '<path d="M4 4h16"/><path d="M12 8v12M8 12l4-4 4 4"/>', vMid: '<path d="M4 12h16"/><path d="M12 3v5M12 16v5"/>', vBot: '<path d="M4 20h16"/><path d="M12 4v12M8 12l4 4 4-4"/>',
+        path: '<path d="M4 20l4-1 11-11-3-3L5 16l-1 4Z"/><path d="m14 6 3 3"/>',
+        pencil: '<path d="M4 20l4-1 11-11-3-3L5 16l-1 4Z"/><path d="m14 6 3 3"/>',
+        pen: '<path d="m12 19 7-7 3 3-7 7-3-3Z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5Z"/><path d="m2 2 7.6 7.6"/><circle cx="11" cy="11" r="2"/>',
+        eraser: '<path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L11 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
+        pipette: '<path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>',
         flipH: '<path d="M12 3v18"/><path d="M8 7 3 12l5 5V7ZM16 7l5 5-5 5V7Z"/>', flipV: '<path d="M3 12h18"/><path d="M7 8l5-5 5 5H7ZM7 16l5 5 5-5H7Z"/>',
     };
     const icon = (name, size = 16) => {
@@ -137,7 +142,8 @@
 
     const PICTURE = { fit: 'cover', focusX: 50, focusY: 50, radius: 0, mask: 'none', flipX: false, flipY: false, grayscale: false, brightness: 0, contrast: 0, blur: 0, tint: '' };
     const DEFAULTS = {
-        text: { text: 'Your text', font: 'sans-bold', size: 64, color: '#111111', align: 'center', valign: 'middle', lineHeight: 1.2, letterSpacing: 0, uppercase: false, wrap: false, fit: 'none', strokeColor: '', strokeWidth: 0, shadowColor: '', shadowX: 0, shadowY: 0, shadowBlur: 0, bgColor: '', bgPadding: 0, bgRadius: 0 },
+        text: { text: 'Your text', font: 'sans-bold', size: 64, color: '#111111', align: 'center', valign: 'middle', lineHeight: 1.2, letterSpacing: 0, uppercase: false, wrap: false, fit: 'none', strokeColor: '', strokeWidth: 0, shadowColor: '', shadowX: 0, shadowY: 0, shadowBlur: 0, bgColor: '', bgPadding: 0, bgRadius: 0, thicken: 0, slant: 0 },
+        path: { points: [], stroke: '#111111', strokeWidth: 6, fill: '', closed: false, smooth: true },
         shape: { shape: 'rect', fill: '#7c3aed', fill2: '', gradient: 'none', radius: 0, stroke: '', strokeWidth: 0 },
         image: { asset: '', bind: '', ...PICTURE, fit: 'contain' },
         photo: { bind: '', ...PICTURE },
@@ -559,6 +565,10 @@
         if (mod && key === 's') { e.preventDefault(); save(); return; }
         if (typing(e)) return;
         if (document.querySelector('dialog[open]')) return;
+        if (tool) {
+            if (key === 'escape') { e.preventDefault(); if (tool.kind === 'pen' && tool.points.length) { clearLive(); } else { setTool(null); } return; }
+            if (key === 'enter' && tool.kind === 'pen') { e.preventDefault(); finishPen(false); return; }
+        }
 
         if (mod && key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
         else if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
@@ -878,7 +888,8 @@
             if (m[2]) op.value = Math.round(parseInt(m[2], 16) / 2.55);
             push(true);
         });
-        wrap.append(picker, code, op, h('small', {}, '%'));
+        const drop = h('button', { type: 'button', class: 'ed-clear ed-pipette', title: 'Pick a colour from anywhere on the screen or the design', onclick: async () => { const c = await pickColour(); if (c) setFrom(c.toLowerCase()); } }, icon('pipette', 14));
+        wrap.append(picker, code, op, h('small', {}, '%'), drop);
         if (optional) wrap.append(h('button', { type: 'button', class: 'ed-clear', title: 'None', onclick: () => { wrap.classList.add('is-none'); code.value = ''; apply(key, '', { final: true }); } }, '×'));
 
         // Brand colours: shared by every template; click to use, + to save the current colour
@@ -916,27 +927,185 @@
         toast('Brand fonts updated', 'success');
     }
 
-    function fontChooser() {
-        const option = (f) => h('option', { value: f.key }, f.label);
-        const brand = cfg.fonts.filter((f) => brandFonts.includes(f.key));
-        const select = h('select', { class: 'ed-input', dataset: { key: 'font' } });
-        if (brand.length) {
-            const mine = h('optgroup', { label: 'Brand fonts' }, ...brand.map(option));
-            const all = h('optgroup', { label: 'All fonts' }, ...cfg.fonts.filter((f) => !brandFonts.includes(f.key)).map(option));
-            select.append(mine, all);
-        } else {
-            select.append(...cfg.fonts.map(option));
+    /* Colour picker: any pixel on the screen (Chrome, Edge), or a click on the design */
+    async function pickColour() {
+        if (window.EyeDropper) {
+            try { return (await new window.EyeDropper().open()).sRGBHex; } catch { return null; }
         }
-        select.value = valueOf('font') ?? 'sans';
-        select.addEventListener('change', () => apply('font', select.value, { final: true }));
+        toast('Click anywhere on the design to take its colour (Esc to stop)');
+        return new Promise((resolve) => {
+            const img = els.render;
+            const done = (value) => {
+                els.stage.classList.remove('is-picking');
+                window.removeEventListener('keydown', esc, true);
+                els.overlay.removeEventListener('pointerdown', grab, true);
+                resolve(value);
+            };
+            const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
+            const grab = (e) => {
+                e.preventDefault(); e.stopImmediatePropagation();
+                const r = img.getBoundingClientRect();
+                const c = document.createElement('canvas');
+                c.width = img.naturalWidth || 1; c.height = img.naturalHeight || 1;
+                const ctx = c.getContext('2d', { willReadFrequently: true });
+                ctx.drawImage(img, 0, 0);
+                const x = clamp(Math.floor((e.clientX - r.left) / r.width * c.width), 0, c.width - 1);
+                const y = clamp(Math.floor((e.clientY - r.top) / r.height * c.height), 0, c.height - 1);
+                const [rr, gg, bb] = ctx.getImageData(x, y, 1, 1).data;
+                done('#' + [rr, gg, bb].map((v) => v.toString(16).padStart(2, '0')).join(''));
+            };
+            els.stage.classList.add('is-picking');
+            window.addEventListener('keydown', esc, true);
+            els.overlay.addEventListener('pointerdown', grab, true);
+        });
+    }
 
-        const current = () => select.value;
-        const isBrand = brandFonts.includes(current());
+    /* Fonts: a family, then its weight (thin … black) and italic. Free Google Fonts are added on demand. */
+    const WEIGHT_NAMES = { 100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold', 800: 'ExtraBold', 900: 'Black' };
+    const CATEGORY_NAMES = { sans: 'Sans serif', serif: 'Serif', display: 'Display', handwriting: 'Handwriting', mono: 'Monospace' };
+    let googleList = null;
+    let googleLoading = null;
+    function loadGoogleFonts() {
+        googleLoading ||= api(cfg.urls.googleFonts).then((r) => r.json()).then((d) => { googleList = d.families || []; return googleList; }).catch(() => { googleList = []; return googleList; });
+        return googleLoading;
+    }
+    const googleFamily = (family) => (googleList || []).find((g) => g[0] === family);
+    const isGoogle = (family) => cfg.fonts.some((f) => f.family === family && f.google);
+    const fontInfo = (key) => cfg.fonts.find((f) => f.key === key) || { key, label: key, family: key, weight: 400, italic: false, google: false };
+
+    async function addGoogleFont(family, weight, italic) {
+        try {
+            const response = await api(cfg.urls.addFont, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ family, weight, italic }) });
+            const font = await response.json();
+            if (!cfg.fonts.some((f) => f.key === font.key)) cfg.fonts.push(font);
+            return font;
+        } catch { return null; }
+    }
+
+    /** Weights a family offers (on the site, and on Google for Google families) */
+    function weightsOf(family, italic) {
+        const set = new Set(cfg.fonts.filter((f) => f.family === family && f.italic === italic).map((f) => f.weight));
+        const g = isGoogle(family) ? googleFamily(family) : null;
+        if (g) (italic ? g[3] : g[2]).forEach((w) => set.add(w));
+        if (!set.size) cfg.fonts.filter((f) => f.family === family).forEach((f) => set.add(f.weight));
+        return [...set].sort((a, b) => a - b);
+    }
+    const hasItalic = (family) => cfg.fonts.some((f) => f.family === family && f.italic) || (isGoogle(family) && (googleFamily(family)?.[3] || []).length > 0);
+
+    /** The font of a family at a weight / italic: on the site, else fetched from Google, else the nearest one */
+    async function styleOf(family, weight, italic) {
+        const own = cfg.fonts.filter((f) => f.family === family);
+        const exact = own.find((f) => f.weight === weight && f.italic === italic);
+        if (exact) return exact;
+        if (isGoogle(family)) {
+            await loadGoogleFonts();
+            const g = googleFamily(family);
+            if (g && (italic ? g[3] : g[2]).includes(weight)) {
+                toast(`Adding ${family} ${WEIGHT_NAMES[weight] || weight}${italic ? ' Italic' : ''}…`);
+                const added = await addGoogleFont(family, weight, italic);
+                if (added) return added;
+            }
+        }
+        const pool = own.length ? own : [fontInfo('sans')];
+        return [...pool].sort((a, b) => ((a.italic !== italic) - (b.italic !== italic)) || (Math.abs(a.weight - weight) - Math.abs(b.weight - weight)))[0];
+    }
+
+    async function setFontStyle(family, weight, italic) {
+        const font = await styleOf(family, weight, italic);
+        if (!font) return;
+        // No italic letters in this family: the letters are leaned instead
+        const slant = italic && !font.italic ? (valueOf('slant') || 12) : 0;
+        apply('font', font.key, { final: true });
+        if ((valueOf('slant') || 0) !== slant) apply('slant', slant, { final: true });
+        renderProps();
+    }
+
+    let gfDialog = null;
+    async function openGoogleFonts() {
+        if (!gfDialog) {
+            const search = h('input', { class: 'input', type: 'search', placeholder: 'Search free fonts (e.g. Poppins, script, Arabic)', 'aria-label': 'Search fonts' });
+            const kind = h('select', { class: 'ed-input', 'aria-label': 'Kind of font' }, h('option', { value: '' }, 'All kinds'), ...Object.entries(CATEGORY_NAMES).map(([v, t]) => h('option', { value: v }, t)));
+            const list = h('div', { class: 'ed-gf-list' });
+            const pickFamily = async (g) => {
+                gfDialog.close();
+                const cur = fontInfo(valueOf('font') ?? 'sans');
+                const italicOnly = !g[2].length;
+                const ws = italicOnly ? g[3] : g[2];
+                const w = ws.includes(cur.weight) ? cur.weight : (ws.includes(400) ? 400 : ws[0]);
+                toast(`Adding ${g[0]}…`);
+                const font = await addGoogleFont(g[0], w, italicOnly);
+                if (!font) return;
+                apply('font', font.key, { final: true });
+                if (valueOf('slant')) apply('slant', 0, { final: true });
+                renderProps();
+                toast(`${g[0]} added to your fonts`, 'success');
+            };
+            const paint = () => {
+                const q = search.value.trim().toLowerCase();
+                const rows = (googleList || []).filter((g) => (!kind.value || g[1] === kind.value) && (!q || g[0].toLowerCase().includes(q))).slice(0, 120);
+                list.replaceChildren(...rows.map((g) => h('button', { type: 'button', class: 'ed-gf-item', onclick: () => pickFamily(g) },
+                    h('strong', {}, g[0]),
+                    h('small', {}, `${CATEGORY_NAMES[g[1]] || g[1]} · ${g[2].length + g[3].length} style${g[2].length + g[3].length > 1 ? 's' : ''}${g[3].length ? ' · italic' : ''}${isGoogle(g[0]) ? ' · on this site' : ''}`))));
+                if (!rows.length) list.append(h('p', { class: 'ed-empty' }, googleList?.length ? 'No font with that name.' : 'Loading…'));
+            };
+            search.addEventListener('input', paint);
+            kind.addEventListener('change', paint);
+            gfDialog = h('dialog', { class: 'ed-dialog ed-gf' },
+                h('form', { method: 'dialog', class: 'ed-dialog-head' }, h('strong', {}, 'Google Fonts — free for any use'), h('button', { class: 'ed-icon-btn', value: 'cancel', 'aria-label': 'Close' }, '×')),
+                h('p', { class: 'ed-dialog-note' }, 'Pick a family: it is downloaded to this site once and works in every template. Choose its weight and italic after that.'),
+                h('div', { class: 'ed-picker-tools' }, search, kind),
+                list);
+            gfDialog.paint = paint;
+            document.body.append(gfDialog);
+        }
+        gfDialog.showModal();
+        gfDialog.querySelector('input[type="search"]')?.focus();
+        gfDialog.paint();
+        await loadGoogleFonts();
+        gfDialog.paint();
+    }
+
+    function fontChooser() {
+        const current = fontInfo(valueOf('font') ?? 'sans');
+        const italicOn = current.italic || (valueOf('slant') || 0) > 0;
+        if (!googleList && isGoogle(current.family)) loadGoogleFonts().then(() => { if (primary()?.type === 'text') renderProps(); });
+
+        const families = [...new Set(cfg.fonts.map((f) => f.family))];
+        const brandFamilies = families.filter((fam) => cfg.fonts.some((f) => f.family === fam && brandFonts.includes(f.key)));
+        const option = (fam) => h('option', { value: fam }, fam);
+        const select = h('select', { class: 'ed-input', title: 'Font family' });
+        if (brandFamilies.length) {
+            select.append(h('optgroup', { label: 'Brand fonts' }, ...brandFamilies.map(option)), h('optgroup', { label: 'All fonts' }, ...families.filter((f) => !brandFamilies.includes(f)).map(option)));
+        } else {
+            select.append(...families.map(option));
+        }
+        if (!families.includes(current.family)) select.append(option(current.family));
+        select.value = current.family;
+        select.addEventListener('change', () => setFontStyle(select.value, current.weight, italicOn));
+
+        const weights = weightsOf(current.family, current.italic);
+        if (!weights.includes(current.weight)) weights.push(current.weight);
+        const weight = h('select', { class: 'ed-input', title: 'Weight: how thick the letters are' }, ...weights.sort((a, b) => a - b).map((w) => h('option', { value: w }, `${w} ${WEIGHT_NAMES[w] || ''}`)));
+        weight.value = String(current.weight);
+        weight.addEventListener('change', () => setFontStyle(current.family, parseInt(weight.value, 10), italicOn));
+
+        const all = [...new Set([...weightsOf(current.family, false), ...weightsOf(current.family, true)])];
+        const near = (list, to) => [...list].sort((a, b) => Math.abs(a - to) - Math.abs(b - to))[0];
+        const isBold = current.weight >= 600;
+        const boldTo = isBold ? (near(all.filter((w) => w < 600), 400) ?? 400) : (near(all.filter((w) => w >= 600), 700) ?? 700);
+        const bold = h('button', { type: 'button', class: `ed-style-btn${isBold ? ' is-on' : ''}`, title: 'Bold', 'aria-pressed': String(isBold), onclick: () => setFontStyle(current.family, boldTo, italicOn) }, h('b', {}, 'B'));
+        const italic = h('button', {
+            type: 'button', class: `ed-style-btn${italicOn ? ' is-on' : ''}`, 'aria-pressed': String(italicOn),
+            title: hasItalic(current.family) ? 'Italic' : 'Italic (this font has no italic letters, so they are leaned)',
+            onclick: () => setFontStyle(current.family, current.weight, !italicOn),
+        }, h('i', {}, 'I'));
+
+        const isBrand = brandFonts.includes(current.key);
         const star = h('button', {
             type: 'button',
             class: `ed-star${isBrand ? ' is-on' : ''}`,
             title: isBrand ? 'Remove from brand fonts' : 'Add to brand fonts (shown first in every template)',
-            onclick: () => saveBrandFonts(brandFonts.includes(current()) ? brandFonts.filter((k) => k !== current()) : [...brandFonts, current()]),
+            onclick: () => saveBrandFonts(isBrand ? brandFonts.filter((k) => k !== current.key) : [...brandFonts, current.key]),
         }, isBrand ? '★' : '☆');
 
         // Upload a TTF / OTF right here; it joins the font list and is used at once
@@ -951,13 +1120,82 @@
             try { saved = await uploadFiles(files); } catch (e) { return; }
             const fonts = saved.filter((a) => a.kind === 'font');
             if (!fonts.length) { toast('Use TTF or OTF font files.', 'error'); return; }
-            fonts.forEach((a) => { if (!cfg.fonts.some((f) => f.key === `asset:${a.id}`)) cfg.fonts.push({ key: `asset:${a.id}`, label: a.name }); });
+            fonts.forEach((a) => {
+                if (cfg.fonts.some((f) => f.key === `asset:${a.id}`)) return;
+                const words = a.name.split(/[\s_-]+/);
+                const styleWords = { thin: 100, extralight: 200, light: 300, regular: 400, medium: 500, semibold: 600, bold: 700, extrabold: 800, black: 900, italic: 0 };
+                let w = 400, it = false;
+                while (words.length > 1 && words[words.length - 1].toLowerCase() in styleWords) { const x = words.pop().toLowerCase(); if (x === 'italic') it = true; else w = styleWords[x]; }
+                cfg.fonts.push({ key: `asset:${a.id}`, label: a.name, family: words.join(' '), weight: w, italic: it, google: false });
+            });
             apply('font', `asset:${fonts[fonts.length - 1].id}`, { final: true });
             renderProps();
             toast(fonts.length > 1 ? `${fonts.length} fonts added` : `Font “${fonts[0].name}” added`, 'success');
         });
-        const addFont = h('button', { type: 'button', class: 'ed-star ed-font-add', title: 'Upload a font (TTF or OTF)', 'aria-label': 'Upload a font', onclick: () => fontFile.click() }, '+');
-        return h('div', { class: 'ed-field ed-wide' }, h('span', {}, 'Font'), h('div', { class: 'ed-font-row' }, select, star, addFont, fontFile));
+        const addFont = h('button', { type: 'button', class: 'ed-star ed-font-add', title: 'Upload a font (TTF or OTF) — the exact one from your design', 'aria-label': 'Upload a font', onclick: () => fontFile.click() }, '+');
+        const more = h('button', { type: 'button', class: 'ed-btn ed-btn-block ed-more-fonts', onclick: openGoogleFonts }, 'More fonts — 1,900+ free Google Fonts');
+        return h('div', { class: 'ed-field ed-wide' }, h('span', {}, 'Font'),
+            h('div', { class: 'ed-font-row' }, select, star, addFont, fontFile),
+            h('div', { class: 'ed-font-style' }, weight, bold, italic),
+            more);
+    }
+
+    /* Styled parts: part of a text gets its own font, size, colour and position, in the same line */
+    function partsSection(layer) {
+        const parts = Array.isArray(layer.parts) ? layer.parts : [];
+        const tokens = [...new Set([...(layer.text || '').matchAll(/\{\{\s*([a-z][a-z0-9_]{0,23})\s*\}\}/g)].map((m) => m[1]))];
+        const targets = [
+            ...tokens.map((k) => [`value:${k}`, `What users type in {{${k}}}`]),
+            ['currency', 'Currency before an amount (Rs, PKR, $)'],
+            ['decimals', 'Decimals of an amount (.25)'],
+            ['after', 'Word after an amount (/-, only)'],
+            ['text:', 'These words…'],
+        ];
+        const setParts = (next) => { layer.parts = next; commit(); requestRender(0); renderProps(); };
+        const add = (...more) => {
+            if (parts.length + more.length > 12) { toast('A text can have up to 12 styled parts', 'error'); return; }
+            setParts([...parts, ...more.map((p) => ({ target: 'currency', font: '', size: 0, color: '', dx: 0, dy: 0, ...p }))]);
+        };
+        const size = layer.size || 32;
+
+        const cards = parts.map((p, i) => {
+            const key = (k) => `parts.${i}.${k}`;
+            const isWords = String(p.target).startsWith('text:');
+            const target = h('select', { class: 'ed-input', title: 'Which letters this part styles' }, ...targets.map(([v, t]) => h('option', { value: v }, t)));
+            target.value = isWords ? 'text:' : p.target;
+            if (target.value !== (isWords ? 'text:' : p.target)) { target.append(h('option', { value: p.target }, `${p.target} (not in this text)`)); target.value = p.target; }
+            target.addEventListener('change', () => { parts[i] = { ...parts[i], target: target.value === 'text:' ? `text:${isWords ? p.target.slice(5) : ''}` : target.value }; setParts([...parts]); });
+            let words = null;
+            if (isWords) {
+                const input = h('input', { class: 'ed-input', maxlength: 40, placeholder: 'e.g. Total' });
+                input.value = p.target.slice(5);
+                input.addEventListener('change', () => { parts[i] = { ...parts[i], target: `text:${input.value.trim()}` }; setParts([...parts]); });
+                words = h('label', { class: 'ed-field ed-wide' }, h('span', {}, 'Words (exactly as in the text)'), input);
+            }
+            const font = h('select', { class: 'ed-input' }, h('option', { value: '' }, 'Same font as the text'), ...cfg.fonts.map((f) => h('option', { value: f.key }, f.label)));
+            font.value = p.font || '';
+            font.addEventListener('change', () => apply(key('font'), font.value, { final: true }));
+            return h('div', { class: 'ed-part' },
+                h('div', { class: 'ed-part-head' }, target, h('button', { type: 'button', class: 'ed-clear', title: 'Remove this part', onclick: () => setParts(parts.filter((_, j) => j !== i)) }, '×')),
+                words,
+                h('label', { class: 'ed-field ed-wide' }, h('span', {}, 'Font'), font),
+                row(num('Size', key('size'), { min: 0, max: 1000, suffix: 'px' }), num('Gap', key('dx'), { min: -2000, max: 2000 })),
+                num('Up / down (minus = up)', key('dy'), { min: -2000, max: 2000 }),
+                color('Colour', key('color'), { optional: true }),
+            );
+        });
+
+        const presets = [
+            ...tokens.map((k) => h('button', { type: 'button', class: 'ed-chip ed-chip-add', title: 'The typed value smaller, a little apart from the label', onclick: () => add({ target: `value:${k}`, size: Math.round(size * 0.75), dx: Math.round(size * 0.2) }) }, `+ {{${k}}} own style`)),
+            h('button', { type: 'button', class: 'ed-chip ed-chip-add', title: 'Rs / PKR / $ and .25 small and raised', onclick: () => add({ target: 'currency', size: Math.round(size * 0.5), dy: -Math.round(size * 0.3), dx: 0 }, { target: 'decimals', size: Math.round(size * 0.5), dy: -Math.round(size * 0.3) }) }, '+ Amount: Rs & .25 small'),
+            h('button', { type: 'button', class: 'ed-chip ed-chip-add', onclick: () => add({ target: tokens.length ? `value:${tokens[0]}` : 'text:' }) }, '+ Part'),
+        ];
+
+        return section('Styled parts (same line)',
+            h('p', { class: 'ed-hint' }, 'Give part of this text its own font, size, colour and position — e.g. “Name:” big and the typed name smaller, or “.25” small and raised. Parts stay in the line: a longer value pushes what follows instead of running over it. Size 0 = same as the text · Up / down: minus moves up.'),
+            ...cards,
+            h('div', { class: 'ed-chips' }, ...presets),
+        );
     }
 
     function button(label, onclick, cls = '') {
@@ -1056,9 +1294,11 @@
                 num('Letter spacing', 'letterSpacing', { min: -20, max: 200, step: 0.5 }),
                 segment('Align', 'align', [['left', 'Left', 'tLeft'], ['center', 'Centre', 'tCenter'], ['right', 'Right', 'tRight']]),
                 segment('Vertical', 'valign', [['top', 'Top', 'vTop'], ['middle', 'Middle', 'vMid'], ['bottom', 'Bottom', 'vBot']]),
+                row(num('Thicker', 'thicken', { min: 0, max: 20, suffix: 'px' }), num('Slant', 'slant', { min: 0, max: 30, suffix: '°' })),
                 row(toggle('Wrap lines', 'wrap'), toggle('UPPERCASE', 'uppercase')),
-                toggle('Shrink long text to fit the box', 'fit', { on: 'shrink', off: 'none' }),
+                choose('Long text', 'fit', [['none', 'Keep the size (may run out of the box)'], ['shrink', 'Shrink everything to fit the box'], ['values', 'Shrink only what users type, then the rest']]),
             ));
+            panel.push(partsSection(layer));
             panel.push(section('Outline & shadow',
                 color('Outline', 'strokeColor', { optional: true }),
                 num('Outline width', 'strokeWidth', { min: 0, max: 40 }),
@@ -1068,6 +1308,16 @@
             panel.push(section('Label background',
                 color('Fill', 'bgColor', { optional: true }),
                 row(num('Padding', 'bgPadding', { min: 0, max: 300 }), num('Radius', 'bgRadius', { min: 0, max: 1000 })),
+            ));
+        }
+
+        if (layer.type === 'path') {
+            panel.push(section('Drawing',
+                color('Line colour', 'stroke', { optional: true }),
+                num('Line width', 'strokeWidth', { min: 0, max: 500 }),
+                color('Fill (closed shapes)', 'fill', { optional: true }),
+                row(toggle('Closed shape', 'closed'), toggle('Smooth curve', 'smooth')),
+                h('p', { class: 'ed-hint' }, 'Resize the box to stretch the drawing. Draw more with Pencil or Pen in the Add tab.'),
             ));
         }
 
@@ -1211,7 +1461,7 @@
         random_name: () => ({ names: 'pk_any', style: 'full' }),
         time: () => ({ format: 'h:i A' }),
         random_time: () => ({ format: 'h:i A', time_from: '09:00', time_to: '18:00' }),
-        random_phone: () => ({ networks: Object.keys(cfg.phoneNetworks || {}), codes: [], phone_format: 'dash', mask: true }),
+        random_phone: () => ({ networks: Object.keys(cfg.phoneNetworks || {}), codes: [], phone_format: 'plain', mask: false, mask_char: '*', mask_count: 3, mask_keep: 4 }),
     };
     const RANDOM_TYPES = ['random_number', 'random_name', 'random_pick', 'random_time', 'random_phone'];
     const keyFrom = (label) => (label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'n$1') || 'input').slice(0, 20);
@@ -1253,6 +1503,47 @@
         });
         f.key = newKey;
         return true;
+    }
+
+    /* Saved inputs: kept on the site, offered in every template */
+    let savedInputs = Array.isArray(cfg.savedInputs) ? cfg.savedInputs : [];
+    async function storeSavedInputs(list, message) {
+        let response;
+        try { response = await api(cfg.urls.savedInputs, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inputs: list }) }); } catch { return; }
+        savedInputs = await response.json();
+        renderInputs();
+        toast(message);
+    }
+    function saveInput(f) {
+        const copy = JSON.parse(JSON.stringify(f));
+        const list = savedInputs.filter((x) => x.key !== f.key);
+        storeSavedInputs([...list, copy].slice(-30), `“${f.label}” saved — it is offered in every template now`);
+    }
+    function forgetInput(f) {
+        if (!confirm(`Remove “${f.label}” from saved inputs? Templates that already use it keep it.`)) return;
+        storeSavedInputs(savedInputs.filter((x) => x.key !== f.key), `“${f.label}” removed from saved inputs`);
+    }
+    function useSavedInput(f, quiet = false) {
+        if (state.fields.some((x) => x.key === f.key)) { if (!quiet) toast(`{{${f.key}}} is already in this template`); return; }
+        if (state.fields.length >= 30) { toast('A template can have up to 30 inputs', 'error'); return; }
+        state.fields.push(JSON.parse(JSON.stringify(f)));
+        commit(); renderInputs(); requestRender(0);
+        if (!quiet) toast(`Input {{${f.key}}} added — now add it to the design`);
+    }
+
+    /** 03012345678 as the input shows it (same rules as the server) */
+    function mobileSample(mobile, f) {
+        const d = mobile.slice(1).split('');
+        if (f.mask) {
+            const count = Math.max(1, Math.min(9, f.mask_count ?? 3));
+            const keep = Math.max(0, Math.min(9 - count, f.mask_keep ?? 4));
+            for (let i = 10 - keep - count; i < 10 - keep; i++) d[i] = f.mask_char || '*';
+        }
+        const code = d.slice(0, 3).join(''); const rest = d.slice(3).join('');
+        return ({
+            plain: `0${code}${rest}`, space: `0${code} ${rest}`, space3: `0${code} ${rest.slice(0, 3)} ${rest.slice(3)}`,
+            intl: `+92 ${code} ${rest}`, intl_plain: `+92${code}${rest}`, intl_dash: `+92-${code}-${rest}`, intl_zero: `+92 0${code} ${rest}`,
+        })[f.phone_format] || `0${code}-${rest}`;
     }
 
     function renderInputs() {
@@ -1297,7 +1588,7 @@
             const pick = (prop, options, fallback) => {
                 const el = h('select', { class: 'ed-input' }, ...Object.entries(options).map(([v, t]) => h('option', { value: v }, t)));
                 el.value = String(f[prop] ?? fallback);
-                el.addEventListener('change', () => { f[prop] = typeof fallback === 'number' ? parseInt(el.value, 10) : el.value; changed(); });
+                el.addEventListener('change', () => { f[prop] = typeof fallback === 'number' ? parseInt(el.value, 10) : el.value; changed(['format', 'mask_count', 'mask_keep', 'mask_char', 'phone_format'].includes(prop)); });
                 return el;
             };
             const numIn = (prop) => {
@@ -1309,7 +1600,7 @@
             const flag = (prop, label) => {
                 const box = h('input', { type: 'checkbox' });
                 box.checked = !!f[prop];
-                box.addEventListener('change', () => { f[prop] = box.checked; changed(); });
+                box.addEventListener('change', () => { f[prop] = box.checked; changed(prop === 'mask'); });
                 return h('label', { class: 'ed-toggle' }, box, h('span', { class: 'ed-toggle-track' }), label);
             };
 
@@ -1353,7 +1644,16 @@
                     changed();
                 });
                 rows.push(field('More codes (optional)', extra));
-                rows.push(row(field('Shown as', pick('phone_format', cfg.phoneFormats || {}, 'dash')), flag('mask', 'Hide middle digits (0301-***5678)')));
+                rows.push(row(field('Shown as', pick('phone_format', cfg.phoneFormats || {}, 'dash')), flag('mask', 'Hide some digits')));
+                if (f.mask) {
+                    const count = f.mask_count ?? 3;
+                    const counts = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, `${n} digit${n > 1 ? 's' : ''}`]));
+                    const keeps = Object.fromEntries([...Array(10 - count).keys()].map((n) => [n, String(n)]));
+                    const chars = Object.fromEntries((cfg.maskChars || ['*']).map((c) => [c, `${c}${c}${c}`]));
+                    rows.push(row(field('Hide', pick('mask_count', counts, 3)), field('Then show last', pick('mask_keep', keeps, 4))));
+                    rows.push(field('Hidden digits look like', pick('mask_char', chars, '*')));
+                }
+                rows.push(h('p', { class: 'ed-hint' }, `Looks like: ${mobileSample('03012345678', f)}`));
             }
             if (f.type === 'random_time') {
                 const timeIn = (prop) => {
@@ -1380,8 +1680,17 @@
                     : inp('default', { maxlength: f.type === 'multiline' ? 500 : 200 }, f.type === 'multiline');
                 rows.push(field(RANDOM_TYPES.includes(f.type) ? 'Sample for the admin preview (users get random ones)' : 'Sample / pre-filled value', def));
                 if (!['select', 'random_pick', 'time', 'random_time', 'date'].includes(f.type)) rows.push(field('Placeholder (hint in the empty box)', inp('placeholder', { maxlength: 80 })));
-                if (f.type === 'date') rows.push(field('Shown as', pick('format', cfg.dateFormats, 'd M Y')));
-                if (f.type === 'time' || f.type === 'random_time') rows.push(field('Shown as', pick('format', cfg.timeFormats, 'h:i A')));
+                if (['text', 'multiline', 'select', 'random_name', 'random_pick'].includes(f.type)) rows.push(field('Letters', pick('case', cfg.letterCases || { '': 'As written' }, '')));
+                const isDate = f.type === 'date';
+                if (isDate || f.type === 'time' || f.type === 'random_time') {
+                    rows.push(row(field('Shown as', pick('format', isDate ? cfg.dateFormats : cfg.timeFormats, isDate ? 'd M Y' : 'h:i A')), field('Letters', pick('case', cfg.letterCases || { '': 'As written' }, ''))));
+                    if (f.format === 'custom') {
+                        rows.push(field('Your own format', inp('pattern', { maxlength: 40, placeholder: isDate ? 'DD MMM, YYYY' : 'hh:mm A' })));
+                        rows.push(h('p', { class: 'ed-hint' }, isDate
+                            ? 'D = 4 · DD = 04 · Do = 4th · DDD = Fri · DDDD = Friday · M = 12 · MM = 12 · MMM = Dec · MMMM = December · YY = 26 · YYYY = 2026. Other signs stay as typed; put words in [brackets].'
+                            : 'h = 9 · hh = 09 (12-hour) · H = 21 · HH = 21 (24-hour) · mm = minutes · A = PM · a = pm. Leave out A for 12-hour time without AM/PM. Words go in [brackets].'));
+                    }
+                }
             }
             const req = h('input', { type: 'checkbox' });
             req.checked = !!f.required;
@@ -1411,8 +1720,15 @@
                 h('div', { class: 'ed-row' },
                     button(f.type === 'image' ? '+ Add photo slot' : '+ Add text using it', () => placeInput(f)),
                     used.length ? button('Select where used', () => { select(used.map((l) => l.id)); }) : null),
+                button(savedInputs.some((x) => x.key === f.key) ? '★ Update the saved copy' : '☆ Save for all templates', () => saveInput(f)),
             );
         });
+
+        const saved = savedInputs.length ? h('div', { class: 'ed-chips' }, ...savedInputs.map((f) => h('span', { class: 'ed-chip ed-saved-input', title: `${cfg.inputTypes[f.type] || f.type} · {{${f.key}}}` },
+            h('button', { type: 'button', class: 'ed-chip-add', onclick: () => useSavedInput(f) }, `+ ${f.label}`),
+            h('button', { type: 'button', class: 'ed-chip-x', title: 'Remove from saved inputs', onclick: () => forgetInput(f) }, '×'))),
+            savedInputs.length > 1 ? h('button', { type: 'button', class: 'ed-chip ed-chip-add', onclick: () => savedInputs.forEach((f) => useSavedInput(f, true)) }, '+ Add all') : null)
+            : h('p', { class: 'ed-hint' }, 'Save an input once (☆ under it) and it appears here in every template, ready to add with one click.');
 
         panel.replaceChildren(
             h('p', { class: 'ed-hint ed-intro' }, 'Inputs are the form users fill in — e.g. Name, Phone, Address, Photo. Use them in texts as {{key}} (one input can appear in many places). Everything else in the design stays locked.'),
@@ -1422,6 +1738,8 @@
                 onclick: () => { const f = addInput(type, name); commit(); renderInputs(); requestRender(0); toast(`Input {{${f.key}}} added — now add it to the design`); },
             }, `+ ${label}`)),
             h('button', { type: 'button', class: 'ed-chip ed-chip-add', onclick: () => { addInput('text', 'Input'); commit(); renderInputs(); } }, '+ Custom')),
+            h('h4', { class: 'ed-add-title' }, 'Saved inputs (every template)'),
+            saved,
             h('h4', { class: 'ed-add-title' }, `Inputs (${state.fields.length}) — form order`),
             ...(cards.length ? cards : [h('p', { class: 'ed-empty' }, 'No inputs yet. Users will get this design as it is.')]),
         );
@@ -1442,7 +1760,7 @@
     /* 8. Layers panel ---------------------------------------------------------- */
     let dragRow = null;
 
-    const TYPE_LABEL = { text: 'Text', shape: 'Shape', image: 'Image', photo: 'Photo slot', video: 'Video frame' };
+    const TYPE_LABEL = { text: 'Text', shape: 'Shape', image: 'Image', photo: 'Photo slot', video: 'Video frame', path: 'Drawing' };
 
     /** Layers panel: top layer first. Each row shows z-index, type, name, position and size. */
     function renderLayers() {
@@ -1612,6 +1930,146 @@
         ['Full background', () => [makeLayer('shape', { name: 'Background', fill: '#7c3aed', fill2: '#2563eb', gradient: 'diagonal', x: 0, y: 0, w: state.width, h: state.height, locked: true })]],
     ];
 
+    /* Drawing & retouch: pencil (freehand), pen (click points), cover (hide part of the picture) */
+    let tool = null;
+    const drawStyle = { stroke: '#e11d48', width: 6, fill: false };
+    const TOOL_HINTS = {
+        pencil: 'Pencil: drag on the design to draw. Esc to stop.',
+        pen: 'Pen: click to add points · double-click or Enter to finish · click the first point to close the shape · Esc to stop.',
+        cover: 'Cover: drag a box over what to hide (a mark, a sticker, old text). It is painted with the colours around it.',
+    };
+    function setTool(kind) {
+        clearLive();
+        tool = kind ? { kind, points: [] } : null;
+        els.stage.classList.toggle('is-drawing', !!kind);
+        $$('[data-tool]', els.add).forEach((b) => b.classList.toggle('is-on', b.dataset.tool === kind));
+        if (kind) { select([]); toast(TOOL_HINTS[kind]); }
+    }
+    const svgNS = 'http://www.w3.org/2000/svg';
+    function liveLine(points) {
+        if (!tool.svg || !tool.svg.isConnected) {
+            tool.svg = document.createElementNS(svgNS, 'svg');
+            tool.svg.setAttribute('class', 'ed-draw-live');
+            tool.line = document.createElementNS(svgNS, 'polyline');
+            tool.svg.append(tool.line);
+            els.overlay.append(tool.svg);
+        }
+        tool.line.setAttribute('points', points.map((p) => `${p.x * zoom},${p.y * zoom}`).join(' '));
+        tool.line.setAttribute('stroke', drawStyle.stroke);
+        tool.line.setAttribute('stroke-width', Math.max(1, drawStyle.width * zoom));
+    }
+    function clearLive() {
+        if (!tool) return;
+        tool.svg?.remove();
+        tool.svg = null;
+        tool.points = [];
+        tool.box?.remove();
+        tool.box = null;
+    }
+    /** A drawing layer from points on the canvas (stored 0…1000 across its box) */
+    function pathLayer(points, closed, smooth) {
+        const pts = points.filter((p, i) => i === 0 || Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) > 0.5);
+        if (pts.length < 2) return null;
+        const step = Math.ceil(pts.length / 1500);
+        const use = step > 1 ? pts.filter((_, i) => i % step === 0 || i === pts.length - 1) : pts;
+        const xs = use.map((p) => p.x), ys = use.map((p) => p.y);
+        const x0 = Math.min(...xs), y0 = Math.min(...ys);
+        const w = Math.max(1, Math.round(Math.max(...xs) - x0)), hh = Math.max(1, Math.round(Math.max(...ys) - y0));
+        return makeLayer('path', {
+            name: closed ? 'Drawn shape' : 'Drawing', x: Math.round(x0), y: Math.round(y0), w, h: hh,
+            points: use.flatMap((p) => [clamp(Math.round((p.x - x0) / w * 1000), 0, 1000), clamp(Math.round((p.y - y0) / hh * 1000), 0, 1000)]),
+            stroke: drawStyle.stroke, strokeWidth: drawStyle.width, fill: closed && drawStyle.fill ? drawStyle.stroke : '', closed, smooth,
+        });
+    }
+    function finishPen(closed) {
+        if (!tool || tool.kind !== 'pen') return;
+        const layer = pathLayer(tool.points, closed, false);
+        clearLive();
+        if (layer) { addLayers([layer], { selectThem: false }); toast('Drawn — keep drawing, or Esc to stop'); }
+    }
+    async function coverArea(r) {
+        const x = Math.round(r.x), y = Math.round(r.y), w = Math.round(r.w), hh = Math.round(r.h);
+        // The cover goes just above the top picture under the box (texts stay above it)
+        let below = 0;
+        state.layers.forEach((l, i) => { if (l.visible !== false && !['text', 'path'].includes(l.type) && l.x < x + w && l.x + l.w > x && l.y < y + hh && l.y + l.h > y) below = i + 1; });
+        toast('Covering…');
+        try {
+            const response = await api(cfg.urls.cover, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ design: design(), x, y, w, h: hh, below }) });
+            const c = await response.json();
+            state.layers.splice(below, 0, makeLayer('image', { name: 'Cover', asset: c.asset, fit: 'stretch', x: c.x, y: c.y, w: c.w, h: c.h }));
+            commit(); refresh();
+            toast('Covered. Move or resize the cover, or delete it to bring the picture back.', 'success');
+        } catch { /* the error was shown */ }
+    }
+    els.overlay.addEventListener('pointerdown', (e) => {
+        if (!tool || e.button !== 0) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        const p = stagePoint(e);
+        if (tool.kind === 'pen') {
+            const first = tool.points[0];
+            if (first && tool.points.length > 2 && Math.hypot((p.x - first.x) * zoom, (p.y - first.y) * zoom) < 10) { finishPen(true); return; }
+            tool.points.push(p);
+            liveLine(tool.points);
+            return;
+        }
+        tool.down = true;
+        tool.points = [p];
+        els.overlay.setPointerCapture(e.pointerId);
+        if (tool.kind === 'cover') { tool.box = h('div', { class: 'ed-marquee ed-cover-box' }); els.overlay.append(tool.box); }
+    }, true);
+    els.overlay.addEventListener('pointermove', (e) => {
+        if (!tool) return;
+        const p = stagePoint(e);
+        if (tool.kind === 'pen') { if (tool.points.length) liveLine([...tool.points, p]); return; }
+        if (!tool.down) return;
+        e.stopImmediatePropagation();
+        if (tool.kind === 'pencil') {
+            const last = tool.points[tool.points.length - 1];
+            if (Math.hypot((p.x - last.x) * zoom, (p.y - last.y) * zoom) >= 2) { tool.points.push(p); liveLine(tool.points); }
+        } else if (tool.box) {
+            const s0 = tool.points[0];
+            tool.rect = { x: Math.min(p.x, s0.x), y: Math.min(p.y, s0.y), w: Math.abs(p.x - s0.x), h: Math.abs(p.y - s0.y) };
+            Object.assign(tool.box.style, { left: `${tool.rect.x * zoom}px`, top: `${tool.rect.y * zoom}px`, width: `${tool.rect.w * zoom}px`, height: `${tool.rect.h * zoom}px` });
+        }
+    }, true);
+    els.overlay.addEventListener('pointerup', (e) => {
+        if (!tool || !tool.down) return;
+        e.stopImmediatePropagation();
+        tool.down = false;
+        if (tool.kind === 'pencil') {
+            const layer = pathLayer(tool.points, false, true);
+            clearLive();
+            if (layer) addLayers([layer], { selectThem: false });
+        } else if (tool.kind === 'cover') {
+            const r = tool.rect;
+            tool.rect = null;
+            clearLive();
+            if (r && r.w * zoom > 4 && r.h * zoom > 4) coverArea(r);
+        }
+    }, true);
+    els.overlay.addEventListener('dblclick', (e) => { if (tool?.kind === 'pen') { e.preventDefault(); e.stopImmediatePropagation(); finishPen(false); } }, true);
+
+    function drawTools() {
+        const items = [['Pencil', 'pencil', 'pencil'], ['Pen', 'pen', 'pen'], ['Cover', 'cover', 'eraser']].map(([label, kind, ic]) => h('button', {
+            type: 'button', class: `ed-add-item${tool?.kind === kind ? ' is-on' : ''}`, title: TOOL_HINTS[kind], dataset: { tool: kind },
+            onclick: () => setTool(tool?.kind === kind ? null : kind),
+        }, icon(ic, 22), h('span', {}, label)));
+        const stroke = h('input', { type: 'color', class: 'ed-swatch', value: drawStyle.stroke, title: 'Pencil and pen colour' });
+        stroke.addEventListener('input', () => { drawStyle.stroke = stroke.value; });
+        const pick = h('button', { type: 'button', class: 'ed-star', title: 'Pick the colour from the design or the screen', onclick: async () => { const c = await pickColour(); if (c) { drawStyle.stroke = c; stroke.value = c; } } }, icon('pipette', 14));
+        const width = h('input', { type: 'number', class: 'ed-input', min: 1, max: 200, value: drawStyle.width, title: 'Line width (px)' });
+        width.addEventListener('change', () => { drawStyle.width = clamp(parseInt(width.value, 10) || 6, 1, 200); width.value = drawStyle.width; });
+        const fill = h('input', { type: 'checkbox' });
+        fill.checked = drawStyle.fill;
+        fill.addEventListener('change', () => { drawStyle.fill = fill.checked; });
+        return [
+            h('div', { class: 'ed-add-grid' }, ...items),
+            h('div', { class: 'ed-draw-opts' }, stroke, pick, h('label', { class: 'ed-field ed-num' }, h('span', {}, 'Width'), width),
+                h('label', { class: 'ed-toggle' }, fill, h('span', { class: 'ed-toggle-track' }), 'Fill pen shapes')),
+            h('p', { class: 'ed-hint' }, 'Draw on your own designs and pictures. Cover hides a part of a picture by painting it with the colours around it — use it on pictures you have the rights to.'),
+        ];
+    }
+
     function renderAddPanel() {
         const basic = h('div', { class: 'ed-add-grid' }, ...BASIC.map(([label, ic, make]) => h('button', {
             type: 'button', class: 'ed-add-item',
@@ -1636,6 +2094,7 @@
 
         els.add.replaceChildren(
             h('h4', { class: 'ed-add-title' }, 'Basics'), basic,
+            h('h4', { class: 'ed-add-title' }, 'Draw & retouch'), ...drawTools(),
             h('h4', { class: 'ed-add-title' }, 'App UI parts'), comps,
             h('h4', { class: 'ed-add-title' }, `Icons (${cfg.kit.length}) — tint any colour`), search, grid,
         );

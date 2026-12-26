@@ -28,11 +28,16 @@ abstract class AiTextReader implements TextReader
         - align: left, center or right, by how the text sits in its card, button or the page
         - family: sans, serif or mono
         - bold: true for bold or heavy text
+        - font: the font family's name if you recognise it (for example Montserrat, Poppins, Roboto,
+          Playfair Display, Great Vibes, Helvetica Neue, SF Pro Display, Calibri); empty if unsure
+        - free_font: the Google Fonts family that looks most like it (the same one when it is a Google font)
+        - weight: 100 thin, 300 light, 400 regular, 500 medium, 600 semibold, 700 bold, 800, 900 black
+        - italic: true for italic or slanted letters
         TXT;
 
         if ($describeJson) {
             $prompt .= "\n\nReply with JSON only, no other words, in this shape:\n"
-                .'{"blocked": false, "reason": "", "items": [{"text": "Hello", "x": 10, "y": 20, "w": 120, "h": 30, "align": "left", "family": "sans", "bold": false}]}';
+                .'{"blocked": false, "reason": "", "items": [{"text": "Hello", "x": 10, "y": 20, "w": 120, "h": 30, "align": "left", "family": "sans", "bold": false, "font": "Poppins", "free_font": "Poppins", "weight": 500, "italic": false}]}';
         }
 
         return $prompt;
@@ -59,8 +64,12 @@ abstract class AiTextReader implements TextReader
                             'align' => ['type' => 'string', 'enum' => ['left', 'center', 'right']],
                             'family' => ['type' => 'string', 'enum' => ['sans', 'serif', 'mono']],
                             'bold' => ['type' => 'boolean'],
+                            'font' => ['type' => 'string'],
+                            'free_font' => ['type' => 'string'],
+                            'weight' => ['type' => 'integer'],
+                            'italic' => ['type' => 'boolean'],
                         ],
-                        'required' => ['text', 'x', 'y', 'w', 'h', 'align', 'family', 'bold'],
+                        'required' => ['text', 'x', 'y', 'w', 'h', 'align', 'family', 'bold', 'font', 'free_font', 'weight', 'italic'],
                         'additionalProperties' => false,
                     ],
                 ],
@@ -107,6 +116,11 @@ abstract class AiTextReader implements TextReader
                 'align' => $align,
                 'family' => $family,
                 'bold' => filter_var($item['bold'] ?? false, FILTER_VALIDATE_BOOL),
+                // Font hints: the matcher checks them against the pixels, so a wrong guess does no harm
+                'font' => self::fontName($item['font'] ?? ''),
+                'free_font' => self::fontName($item['free_font'] ?? ''),
+                'weight' => is_numeric($item['weight'] ?? null) ? max(100, min(900, (int) round($item['weight'] / 100) * 100)) : null,
+                'italic' => isset($item['italic']) ? filter_var($item['italic'], FILTER_VALIDATE_BOOL) : null,
             ];
         }
 
@@ -115,6 +129,14 @@ abstract class AiTextReader implements TextReader
             'reason' => mb_substr(trim((string) ($json['reason'] ?? '')), 0, 200),
             'items' => array_slice($items, 0, 200),
         ];
+    }
+
+    /** A font name as the AI wrote it: letters, digits, spaces and a few signs only. */
+    private static function fontName(mixed $name): string
+    {
+        $name = is_string($name) ? trim($name) : '';
+
+        return preg_match('/^[A-Za-z0-9 .\'&+-]{1,80}$/', $name) ? $name : '';
     }
 
     /** PNG small enough to send, as base64, with the scale used. */

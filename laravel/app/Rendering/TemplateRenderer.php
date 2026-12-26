@@ -72,6 +72,7 @@ class TemplateRenderer
                     : $this->imageTile($layer, $this->assetImage($layer['asset'] ?? null)),
                 'video' => $this->imageTile($layer, $this->assetImage($layer['poster'] ?? null)),
                 'photo' => $this->photoTile($layer, $photos[$layer['bind'] ?? ''] ?? null, (bool) ($options['placeholders'] ?? false)),
+                'path' => $this->pathTile($layer),
                 default => null,
             };
 
@@ -98,7 +99,7 @@ class TemplateRenderer
     /** The same design drawn $f times bigger: positions, sizes, text, borders and shadows all grow. */
     public static function scaleDesign(array $design, int $f): array
     {
-        $keys = ['x', 'y', 'w', 'h', 'size', 'letterSpacing', 'strokeWidth', 'shadowX', 'shadowY', 'shadowBlur', 'bgPadding', 'bgRadius', 'radius', 'blur'];
+        $keys = ['x', 'y', 'w', 'h', 'size', 'letterSpacing', 'strokeWidth', 'shadowX', 'shadowY', 'shadowBlur', 'bgPadding', 'bgRadius', 'radius', 'blur', 'thicken'];
         $design['width'] = (int) ($design['width'] ?? 1080) * $f;
         $design['height'] = (int) ($design['height'] ?? 1080) * $f;
 
@@ -106,6 +107,14 @@ class TemplateRenderer
             foreach ($keys as $key) {
                 if (isset($layer[$key]) && is_numeric($layer[$key])) {
                     $design['layers'][$i][$key] = is_float($layer[$key]) ? $layer[$key] * $f : (int) $layer[$key] * $f;
+                }
+            }
+            // Styled parts: their own size, gap and shift grow too
+            foreach ((array) ($layer['parts'] ?? []) as $j => $part) {
+                foreach (['size', 'dx', 'dy'] as $key) {
+                    if (is_array($part) && isset($part[$key]) && is_numeric($part[$key])) {
+                        $design['layers'][$i]['parts'][$j][$key] = $part[$key] * $f;
+                    }
                 }
             }
         }
@@ -192,6 +201,10 @@ class TemplateRenderer
     /** @return array{0: GdImage, 1: int}|null */
     private function textTile(array $layer, array $values): ?array
     {
+        if ($this->isRich($layer)) {
+            return $this->richTextTile($layer, $values);
+        }
+
         $w = self::clamp((int) ($layer['w'] ?? 200), 1, self::MAX_OUTPUT);
         $h = self::clamp((int) ($layer['h'] ?? 60), 1, self::MAX_OUTPUT);
 
@@ -232,7 +245,7 @@ class TemplateRenderer
         $sx = self::clamp((int) ($layer['shadowX'] ?? 0), -600, 600);
         $sy = self::clamp((int) ($layer['shadowY'] ?? 0), -600, 600);
         $bgPad = self::clamp((int) ($layer['bgPadding'] ?? 0), 0, 900);
-        $pad = (int) ceil($size + $strokeWidth + $blur + max(abs($sx), abs($sy)) + $bgPad);
+        $pad = (int) ceil($size + $strokeWidth + $blur + max(abs($sx), abs($sy)) + $bgPad + self::clamp((int) ($layer['thicken'] ?? 0), 0, 60));
 
         $tile = self::newTile($w + 2 * $pad, $h + 2 * $pad);
 
@@ -254,15 +267,39 @@ class TemplateRenderer
             $placed[] = [$line, $pad + $x, $pad + $baseline, $lineWidth];
         }
 
+        $left = min(array_map(fn ($p) => $p[1], $placed));
+        $right = max(array_map(fn ($p) => $p[1] + $p[3], $placed));
+        $draw = fn (GdImage $t, ?int $color, int $dx, int $dy) => $this->drawLines($t, $placed, $font, $pt, $spacing, (int) $color, $dx, $dy);
+        $this->paintText($tile, $layer, $draw, $left, $right, $top, $blockH, $pad, self::color($tile, $layer['color'] ?? '#111111'));
+
+        return [$tile, $pad];
+    }
+
+    /**
+     * Everything around the letters, in order: background pill, shadow, outline, extra
+     * thickness, the letters, then the slant. $draw(tile, colour, dx, dy) draws all the text;
+     * a null colour (styled parts) draws every part in its own colour.
+     */
+    private function paintText(GdImage $tile, array $layer, callable $draw, float $left, float $right, float $top, float $blockH, int $pad, ?int $fill): void
+    {
+        $strokeWidth = self::clamp((int) ($layer['strokeWidth'] ?? 0), 0, 120);
+        $blur = self::clamp((int) ($layer['shadowBlur'] ?? 0), 0, 90);
+        $sx = self::clamp((int) ($layer['shadowX'] ?? 0), -600, 600);
+        $sy = self::clamp((int) ($layer['shadowY'] ?? 0), -600, 600);
+        $bgPad = self::clamp((int) ($layer['bgPadding'] ?? 0), 0, 900);
+        $thicken = self::clamp((int) ($layer['thicken'] ?? 0), 0, 60);
+        $slant = self::clampF((float) ($layer['slant'] ?? 0), 0, 30);
+
         // Background pill that follows the text size (labels, badges, highlights)
         if (! empty($layer['bgColor']) && self::alphaOf($layer['bgColor']) < 127) {
-            $left = min(array_map(fn ($p) => $p[1], $placed));
-            $right = max(array_map(fn ($p) => $p[1] + $p[3], $placed));
             $bw = (int) round($right - $left + 2 * $bgPad);
             $bh = (int) round($blockH + 2 * $bgPad);
             $pill = $this->fillTile(max(1, $bw), max(1, $bh), 'rect', (int) ($layer['bgRadius'] ?? 0), $layer['bgColor'], '', 'none');
             imagecopy($tile, $pill, (int) round($left - $bgPad), (int) round($pad + $top - $bgPad), 0, 0, $bw, $bh);
         }
+
+        // Slanted (italic) text is drawn on its own tile, then sheared; the pill stays straight
+        $target = $slant > 0 ? self::newTile(imagesx($tile), imagesy($tile)) : $tile;
 
         // Soft shadow: the text drawn in a small disk of offsets with low alpha
         if (! empty($layer['shadowColor']) && ($sx || $sy || $blur)) {
@@ -273,25 +310,440 @@ class TemplateRenderer
                 }
             }
             $shadow = self::withAlpha($layer['shadowColor'], count($offsets) > 1 ? 1 / sqrt(count($offsets)) : 1);
-            $color = self::color($tile, $shadow);
+            $color = self::color($target, $shadow);
             foreach ($offsets as [$ox, $oy]) {
-                $this->drawLines($tile, $placed, $font, $pt, $spacing, $color, $sx + $ox, $sy + $oy);
+                $draw($target, $color, $sx + $ox, $sy + $oy);
             }
         }
 
         // Outline
         if ($strokeWidth > 0 && ! empty($layer['strokeColor'])) {
-            $color = self::color($tile, $layer['strokeColor']);
+            $color = self::color($target, $layer['strokeColor']);
             $steps = max(16, $strokeWidth * 8);
             for ($i = 0; $i < $steps; $i++) {
                 $angle = 2 * M_PI * $i / $steps;
-                $this->drawLines($tile, $placed, $font, $pt, $spacing, $color, (int) round(cos($angle) * $strokeWidth), (int) round(sin($angle) * $strokeWidth));
+                $draw($target, $color, (int) round(cos($angle) * $strokeWidth), (int) round(sin($angle) * $strokeWidth));
             }
         }
 
-        $this->drawLines($tile, $placed, $font, $pt, $spacing, self::color($tile, $layer['color'] ?? '#111111'), 0, 0);
+        // Thicker letters (any font): the text drawn around itself in its own colour
+        if ($thicken > 0) {
+            foreach (array_unique([$thicken, (int) ceil($thicken / 2)]) as $r) {
+                $steps = max(12, $r * 8);
+                for ($i = 0; $i < $steps; $i++) {
+                    $angle = 2 * M_PI * $i / $steps;
+                    $draw($target, $fill, (int) round(cos($angle) * $r), (int) round(sin($angle) * $r));
+                }
+            }
+        }
+
+        $draw($target, $fill, 0, 0);
+
+        if ($slant > 0) {
+            $sheared = self::shear($target, $slant, $pad + $top + $blockH / 2);
+            imagealphablending($tile, true);
+            imagecopy($tile, $sheared, 0, 0, 0, 0, imagesx($tile), imagesy($tile));
+        }
+    }
+
+    /** Leans everything right by $degrees around row $cy (rows above move right, rows below left). */
+    private static function shear(GdImage $src, float $degrees, float $cy): GdImage
+    {
+        $w = imagesx($src);
+        $h = imagesy($src);
+        $out = self::newTile($w, $h);
+        imagealphablending($out, false);
+        $t = tan(deg2rad($degrees));
+        for ($y = 0; $y < $h; $y++) {
+            $shift = (int) round($t * ($cy - $y));
+            $len = $w - abs($shift);
+            if ($len > 0) {
+                imagecopy($out, $src, max(0, $shift), $y, max(0, -$shift), $y, $len, 1);
+            }
+        }
+        imagealphablending($out, true);
+
+        return $out;
+    }
+
+    /* ---------------------------------------------------------------------
+     | Text with styled parts
+     |
+     | A part restyles some of the letters of a text layer: the value of one input
+     | ("value:name"), the currency before an amount (Rs, PKR, $), its decimals (.25),
+     | the word after it (/-, only) or exact words ("text:Total"). Each part may have its
+     | own font, size and colour, a gap before it (dx) and a shift up or down (dy). It stays
+     | in the same line, so a longer value pushes what follows instead of running over it.
+     * ------------------------------------------------------------------- */
+
+    private function isRich(array $layer): bool
+    {
+        if (! empty($layer['parts']) && is_array($layer['parts'])) {
+            return true;
+        }
+
+        return ($layer['fit'] ?? 'none') === 'values' && preg_match(TemplateFields::TOKEN, (string) ($layer['text'] ?? '')) === 1;
+    }
+
+    /** @return array{0: GdImage, 1: int}|null */
+    private function richTextTile(array $layer, array $values): ?array
+    {
+        $w = self::clamp((int) ($layer['w'] ?? 200), 1, self::MAX_OUTPUT);
+        $h = self::clamp((int) ($layer['h'] ?? 60), 1, self::MAX_OUTPUT);
+
+        [$chars, $origin] = self::chars($layer, $values);
+        if (trim(implode('', $chars)) === '') {
+            return null;
+        }
+
+        $baseFont = (string) ($layer['font'] ?? 'sans');
+        $baseSize = self::clampF((float) ($layer['size'] ?? 32), 4, 1000);
+        $lineHeight = self::clampF((float) ($layer['lineHeight'] ?? 1.2), 0.5, 4);
+        $spacing = self::clampF((float) ($layer['letterSpacing'] ?? 0), -20, 200);
+        $maxWidth = ! empty($layer['wrap']) ? $w : null;
+        $color = (string) ($layer['color'] ?? '#111111');
+
+        $parts = array_values(array_filter((array) ($layer['parts'] ?? []), 'is_array'));
+        $styles = [-1 => ['font' => Fonts::path($baseFont), 'size' => $baseSize, 'color' => $color, 'dx' => 0, 'dy' => 0]];
+        foreach ($parts as $i => $p) {
+            $styles[$i] = [
+                'font' => Fonts::path(($p['font'] ?? '') !== '' ? (string) $p['font'] : $baseFont),
+                'size' => (float) ($p['size'] ?? 0) > 0 ? self::clampF((float) $p['size'], 4, 1000) : $baseSize,
+                'color' => ($p['color'] ?? '') !== '' ? (string) $p['color'] : $color,
+                'dx' => self::clamp((int) ($p['dx'] ?? 0), -3000, 3000),
+                'dy' => self::clamp((int) ($p['dy'] ?? 0), -3000, 3000),
+            ];
+        }
+
+        $lines = self::runLines($chars, $origin, self::partsOf($chars, $origin, $parts));
+
+        // Long text: shrink only the typed values first ("values"), or everything ("shrink")
+        $fit = $layer['fit'] ?? 'none';
+        $all = $vals = 1.0;
+        $layout = $this->layoutRuns($lines, $styles, $all, $vals, $spacing, $maxWidth, $lineHeight);
+        if ($fit === 'values') {
+            while ($vals > 0.3 && $layout['width'] > $w) {
+                $vals -= 0.04;
+                $layout = $this->layoutRuns($lines, $styles, $all, $vals, $spacing, $maxWidth, $lineHeight);
+            }
+        }
+        while ($fit !== 'none' && $baseSize * $all > 6 && ($layout['width'] > $w || ($fit === 'shrink' && $layout['height'] > $h))) {
+            $all *= 0.96;
+            $layout = $this->layoutRuns($lines, $styles, $all, $vals, $spacing, $maxWidth, $lineHeight);
+        }
+
+        $strokeWidth = self::clamp((int) ($layer['strokeWidth'] ?? 0), 0, 120);
+        $blur = self::clamp((int) ($layer['shadowBlur'] ?? 0), 0, 90);
+        $shadow = max(abs(self::clamp((int) ($layer['shadowX'] ?? 0), -600, 600)), abs(self::clamp((int) ($layer['shadowY'] ?? 0), -600, 600)));
+        $bgPad = self::clamp((int) ($layer['bgPadding'] ?? 0), 0, 900);
+        $biggest = max(array_map(fn ($s) => $s['size'], $styles)) * $all;
+        $moves = max(array_map(fn ($s) => abs($s['dx']) + abs($s['dy']), $styles)) * $all;
+        $pad = (int) ceil($biggest + $strokeWidth + $blur + $shadow + $bgPad + $moves + self::clamp((int) ($layer['thicken'] ?? 0), 0, 60));
+
+        $tile = self::newTile($w + 2 * $pad, $h + 2 * $pad);
+        $blockH = $layout['height'];
+        $top = match ($layer['valign'] ?? 'top') {
+            'middle' => ($h - $blockH) / 2,
+            'bottom' => $h - $blockH,
+            default => 0,
+        };
+
+        $placed = [];
+        $left = PHP_FLOAT_MAX;
+        $right = -PHP_FLOAT_MAX;
+        $y = $top;
+        foreach ($layout['lines'] as $line) {
+            $x = match ($layer['align'] ?? 'left') {
+                'center' => ($w - $line['width']) / 2,
+                'right' => $w - $line['width'],
+                default => 0,
+            };
+            $baseline = $y + ($line['lh'] - ($line['ascent'] + $line['descent'])) / 2 + $line['ascent'];
+            $placed[] = [$line['pieces'], $pad + $x - $line['start'], $pad + $baseline];
+            if ($line['pieces'] !== []) {
+                $left = min($left, $pad + $x);
+                $right = max($right, $pad + $x + $line['width']);
+            }
+            $y += $line['lh'];
+        }
+        if ($left > $right) {
+            return null;
+        }
+
+        $draw = fn (GdImage $t, ?int $c, int $dx, int $dy) => $this->drawRuns($t, $placed, $c, $dx, $dy, $spacing);
+        $this->paintText($tile, $layer, $draw, $left, $right, $top, $blockH, $pad, null);
 
         return [$tile, $pad];
+    }
+
+    /**
+     * The letters of a text with the input each one came from.
+     *
+     * @return array{0: list<string>, 1: list<?string>} [characters, input key or null per character]
+     */
+    private static function chars(array $layer, array $values): array
+    {
+        $chars = $origin = [];
+        $pieces = preg_split(TemplateFields::TOKEN, (string) ($layer['text'] ?? ''), -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
+        foreach ($pieces as $i => $piece) {
+            $key = $i % 2 === 1 ? $piece : null;
+            $text = str_replace(["\r\n", "\r", "\t"], ["\n", "\n", ' '], $key !== null ? (string) ($values[$key] ?? '') : $piece);
+            if (! empty($layer['uppercase'])) {
+                $text = mb_strtoupper($text);
+            }
+            foreach (mb_str_split($text) as $c) {
+                $chars[] = $c;
+                $origin[] = $key;
+            }
+        }
+
+        return [$chars, $origin];
+    }
+
+    /**
+     * Which part styles each character (-1 = the layer's own style). Later parts win.
+     *
+     * @return list<int>
+     */
+    private static function partsOf(array $chars, array $origin, array $parts): array
+    {
+        $of = array_fill(0, count($chars), -1);
+        $string = implode('', $chars);
+        $mark = function (int $from, int $length, int $part) use (&$of) {
+            for ($j = max(0, $from); $j < $from + $length && $j < count($of); $j++) {
+                $of[$j] = $part;
+            }
+        };
+
+        // Amounts: 1,000 · 1000.25 · 25 (character positions)
+        $numbers = [];
+        if (preg_match_all('/\d[\d,]*(?:\.\d+)?/u', $string, $m, PREG_OFFSET_CAPTURE)) {
+            foreach ($m[0] as [$number, $byte]) {
+                $numbers[] = [mb_strlen(substr($string, 0, $byte)), mb_strlen($number), $number];
+            }
+        }
+        $isSpace = fn (int $j) => isset($chars[$j]) && ($chars[$j] === ' ');
+        $hasDigit = fn (int $from, int $to) => preg_match('/\d/', implode('', array_slice($chars, $from, $to - $from + 1))) === 1;
+
+        foreach ($parts as $i => $p) {
+            $target = (string) ($p['target'] ?? '');
+            if (str_starts_with($target, 'value:')) {
+                $key = substr($target, 6);
+                foreach ($origin as $j => $k) {
+                    if ($k === $key) {
+                        $of[$j] = $i;
+                    }
+                }
+            } elseif (str_starts_with($target, 'text:')) {
+                $needle = mb_strtolower(substr($target, 5));
+                $hay = mb_strtolower($string);
+                $len = mb_strlen($needle);
+                for ($at = 0; $len > 0 && ($found = mb_strpos($hay, $needle, $at)) !== false; $at = $found + $len) {
+                    $mark($found, $len, $i);
+                }
+            } else {
+                foreach ($numbers as [$start, $len, $number]) {
+                    if ($target === 'decimals' && ($dot = strpos($number, '.')) !== false) {
+                        $mark($start + $dot, $len - $dot, $i);
+                    } elseif ($target === 'currency') {
+                        // The word just before the amount: "Rs 1,000", "PKR 500", "$20", "Rs.300"
+                        for ($e = $start - 1; $isSpace($e); $e--);
+                        for ($s = $e; $s > 0 && isset($chars[$s - 1]) && ! in_array($chars[$s - 1], [' ', "\n"], true); $s--);
+                        if ($e >= 0 && $chars[$e] !== "\n" && ! $hasDigit($s, $e)) {
+                            $mark($s, $e - $s + 1, $i);
+                        }
+                    } elseif ($target === 'after') {
+                        // The word just after the amount: "1,000 /-", "500 only"
+                        for ($s = $start + $len; $isSpace($s); $s++);
+                        for ($e = $s; isset($chars[$e + 1]) && ! in_array($chars[$e + 1], [' ', "\n"], true); $e++);
+                        if (isset($chars[$s]) && $chars[$s] !== "\n" && ! $hasDigit($s, $e)) {
+                            $mark($s, $e - $s + 1, $i);
+                        }
+                    }
+                }
+            }
+        }
+
+        return $of;
+    }
+
+    /**
+     * Lines of runs: neighbouring letters with the same style. A run that starts a part
+     * carries that part's gap. Spaces at both ends of a line are dropped (as in plain text).
+     *
+     * @return list<list<array{text: string, style: int, value: bool, gap: bool}>>
+     */
+    private static function runLines(array $chars, array $origin, array $partOf): array
+    {
+        $lines = [[]];
+        foreach ($chars as $j => $c) {
+            if ($c === "\n") {
+                $lines[] = [];
+
+                continue;
+            }
+            $style = $partOf[$j];
+            $value = $origin[$j] !== null;
+            $starts = $style >= 0 && ($j === 0 || $partOf[$j - 1] !== $style || $chars[$j - 1] === "\n");
+            $n = count($lines) - 1;
+            $last = count($lines[$n]) - 1;
+            if ($last >= 0 && ! $starts && $lines[$n][$last]['style'] === $style && $lines[$n][$last]['value'] === $value) {
+                $lines[$n][$last]['text'] .= $c;
+            } else {
+                $lines[$n][] = ['text' => $c, 'style' => $style, 'value' => $value, 'gap' => $starts];
+            }
+        }
+
+        foreach ($lines as $n => $line) {
+            while ($line !== [] && ltrim($line[0]['text'], ' ') === '') {
+                array_shift($line);
+            }
+            while ($line !== [] && rtrim($line[count($line) - 1]['text'], ' ') === '') {
+                array_pop($line);
+            }
+            if ($line !== []) {
+                $line[0]['text'] = ltrim($line[0]['text'], ' ');
+                $line[count($line) - 1]['text'] = rtrim($line[count($line) - 1]['text'], ' ');
+            }
+            $lines[$n] = $line;
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Sizes every run (× $all, typed values also × $vals), wraps lines when $maxWidth is set
+     * and measures each line: ink width, line height and where its ink starts.
+     *
+     * @return array{lines: list<array{pieces: list<array>, width: float, start: float, lh: float, ascent: float, descent: float}>, width: float, height: float}
+     */
+    private function layoutRuns(array $lines, array $styles, float $all, float $vals, float $spacing, ?int $maxWidth, float $lineHeight): array
+    {
+        $out = [];
+        $widest = $height = 0.0;
+        $base = $styles[-1];
+
+        foreach ($lines as $runs) {
+            $pieces = [];
+            foreach ($runs as $run) {
+                $st = $styles[$run['style']] ?? $base;
+                $size = $st['size'] * $all * ($run['value'] ? $vals : 1);
+                $pt = $size * self::PT_PER_PX;
+                $texts = $maxWidth === null ? [$run['text']] : (preg_split('/( +)/', $run['text'], -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: []);
+                foreach ($texts as $k => $text) {
+                    $pieces[] = [
+                        'text' => $text, 'font' => $st['font'], 'pt' => $pt, 'size' => $size, 'color' => $st['color'],
+                        'gap' => $k === 0 && $run['gap'] ? $st['dx'] * $all : 0.0, 'dy' => $st['dy'] * $all,
+                        'adv' => $this->runAdvance($text, $st['font'], $pt, $spacing), 'space' => trim($text) === '',
+                    ];
+                }
+            }
+
+            $rows = [$pieces];
+            if ($maxWidth !== null) {
+                $rows = [[]];
+                $rowW = 0.0;
+                foreach ($pieces as $p) {
+                    $r = count($rows) - 1;
+                    if ($p['space'] && $rows[$r] === []) {
+                        continue;
+                    }
+                    $pw = $p['gap'] + $p['adv'];
+                    if (! $p['space'] && $rows[$r] !== [] && $rowW + $pw > $maxWidth) {
+                        while ($rows[$r] !== [] && end($rows[$r])['space']) {
+                            array_pop($rows[$r]);
+                        }
+                        $rows[] = [$p];
+                        $rowW = $pw;
+
+                        continue;
+                    }
+                    $rows[$r][] = $p;
+                    $rowW += $pw;
+                }
+                $r = count($rows) - 1;
+                while ($rows[$r] !== [] && end($rows[$r])['space']) {
+                    array_pop($rows[$r]);
+                }
+            }
+
+            foreach ($rows as $row) {
+                $tallest = null;
+                $sum = 0.0;
+                foreach ($row as $p) {
+                    $sum += $p['gap'] + $p['adv'];
+                    if ($tallest === null || $p['size'] > $tallest['size']) {
+                        $tallest = $p;
+                    }
+                }
+                $font = $tallest['font'] ?? $base['font'];
+                $size = $tallest['size'] ?? $base['size'] * $all;
+                $metrics = imagettfbbox($size * self::PT_PER_PX, 0, $font, 'ÀHgjy|');
+                $start = $width = 0.0;
+                if ($row !== []) {
+                    $first = imagettfbbox($row[0]['pt'], 0, $row[0]['font'], $row[0]['text']);
+                    $lastPiece = $row[count($row) - 1];
+                    $last = imagettfbbox($lastPiece['pt'], 0, $lastPiece['font'], $lastPiece['text']);
+                    $start = (float) $first[0];
+                    $width = $sum - $start - ($lastPiece['adv'] - $last[2]);
+                }
+                $lh = $size * $lineHeight;
+                $out[] = ['pieces' => $row, 'width' => $width, 'start' => $start, 'lh' => $lh, 'ascent' => (float) -$metrics[7], 'descent' => (float) $metrics[1]];
+                $widest = max($widest, $width);
+                $height += $lh;
+            }
+        }
+
+        return ['lines' => $out, 'width' => $widest, 'height' => $height];
+    }
+
+    /** Pen movement of a run of letters (with letter spacing after every letter). */
+    private function runAdvance(string $text, string $font, float $pt, float $spacing): float
+    {
+        if ($text === '') {
+            return 0.0;
+        }
+        if ($spacing != 0) {
+            $chars = mb_str_split($text);
+            $width = 0.0;
+            foreach ($chars as $char) {
+                $width += $this->advance($char, $font, $pt);
+            }
+
+            return $width + $spacing * count($chars);
+        }
+
+        $key = "{$font}|{$pt}|{$text}|run";
+        if (! isset($this->advances[$key])) {
+            $with = imagettfbbox($pt, 0, $font, "x{$text}x");
+            $without = imagettfbbox($pt, 0, $font, 'xx');
+            $this->advances[$key] = (float) (($with[2] - $with[0]) - ($without[2] - $without[0]));
+        }
+
+        return $this->advances[$key];
+    }
+
+    /** @param  list<array{0: list<array>, 1: float, 2: float}>  $placed  [pieces, pen start x, baseline] per line */
+    private function drawRuns(GdImage $tile, array $placed, ?int $color, int $dx, int $dy, float $spacing): void
+    {
+        foreach ($placed as [$pieces, $x, $baseline]) {
+            $pen = $x;
+            foreach ($pieces as $p) {
+                $pen += $p['gap'];
+                $c = $color ?? self::color($tile, $p['color']);
+                $y = (int) round($baseline + $p['dy'] + $dy);
+                if ($spacing == 0) {
+                    imagettftext($tile, $p['pt'], 0, (int) round($pen + $dx), $y, $c, $p['font'], $p['text']);
+                } else {
+                    $cx = $pen;
+                    foreach (mb_str_split($p['text']) as $char) {
+                        imagettftext($tile, $p['pt'], 0, (int) round($cx + $dx), $y, $c, $p['font'], $char);
+                        $cx += $this->advance($char, $p['font'], $p['pt']) + $spacing;
+                    }
+                }
+                $pen += $p['adv'];
+            }
+        }
     }
 
     private function drawLines(GdImage $tile, array $placed, string $font, float $pt, float $spacing, int $color, int $dx, int $dy): void
@@ -392,6 +844,103 @@ class TemplateRenderer
     private static function widest(array $lines): float
     {
         return $lines ? max(array_map(fn ($l) => $l[1], $lines)) : 0;
+    }
+
+    /* ---------------------------------------------------------------------
+     | Drawings (pen and pencil)
+     |
+     | Points are stored as 0…1000 across and down the layer's box, so a drawing
+     | stretches with its box. Drawn 3x bigger and scaled down for smooth edges.
+     * ------------------------------------------------------------------- */
+
+    /** @return array{0: GdImage, 1: int}|null */
+    private function pathTile(array $layer): ?array
+    {
+        $w = self::clamp((int) ($layer['w'] ?? 100), 1, self::MAX_OUTPUT);
+        $h = self::clamp((int) ($layer['h'] ?? 100), 1, self::MAX_OUTPUT);
+        $flat = array_values(array_filter((array) ($layer['points'] ?? []), 'is_numeric'));
+        if (count($flat) < 4) {
+            return null;
+        }
+        $width = self::clamp((int) ($layer['strokeWidth'] ?? 6), 0, 1500);
+        $stroke = (string) ($layer['stroke'] ?? '');
+        $fill = (string) ($layer['fill'] ?? '');
+        $closed = ! empty($layer['closed']);
+        $pad = (int) ceil($width / 2) + 2;
+        $ss = max(1, min(3, intdiv(9000, max($w, $h) + 2 * $pad)));
+
+        $points = [];
+        for ($i = 0; $i + 1 < count($flat); $i += 2) {
+            $points[] = [($pad + $flat[$i] / 1000 * $w) * $ss, ($pad + $flat[$i + 1] / 1000 * $h) * $ss];
+        }
+        if (! empty($layer['smooth']) && count($points) > 2) {
+            $points = self::smooth($points, $closed);
+        }
+
+        $bw = ($w + 2 * $pad) * $ss;
+        $bh = ($h + 2 * $pad) * $ss;
+        $big = imagecreatetruecolor($bw, $bh);
+        imagealphablending($big, false);
+        imagesavealpha($big, true);
+        // Transparent in the stroke's own colour, so scaling down leaves no dark fringe
+        [$r, $g, $b] = self::rgba($stroke !== '' ? $stroke : ($fill !== '' ? $fill : '#000000'));
+        imagefilledrectangle($big, 0, 0, $bw - 1, $bh - 1, imagecolorallocatealpha($big, $r, $g, $b, 127));
+        imagealphablending($big, true);
+
+        if ($fill !== '' && $closed && count($points) > 2 && self::alphaOf($fill) < 127) {
+            imagefilledpolygon($big, array_merge(...array_map(fn ($p) => [(int) round($p[0]), (int) round($p[1])], $points)), self::color($big, $fill));
+        }
+        if ($stroke !== '' && $width > 0 && self::alphaOf($stroke) < 127) {
+            $color = self::color($big, $stroke);
+            $t = max(1, (int) round($width * $ss));
+            imagesetthickness($big, $t);
+            $segments = $closed ? [...$points, $points[0]] : $points;
+            for ($i = 1; $i < count($segments); $i++) {
+                imageline($big, (int) round($segments[$i - 1][0]), (int) round($segments[$i - 1][1]), (int) round($segments[$i][0]), (int) round($segments[$i][1]), $color);
+            }
+            imagesetthickness($big, 1);
+            // Round ends and joins
+            if ($t > 2) {
+                foreach ($points as [$px, $py]) {
+                    imagefilledellipse($big, (int) round($px), (int) round($py), $t, $t, $color);
+                }
+            }
+        }
+
+        $tile = self::newTile($w + 2 * $pad, $h + 2 * $pad);
+        imagealphablending($tile, false);
+        imagecopyresampled($tile, $big, 0, 0, 0, 0, $w + 2 * $pad, $h + 2 * $pad, $bw, $bh);
+        imagealphablending($tile, true);
+
+        return [$tile, $pad];
+    }
+
+    /** Catmull-Rom curve through the points (pencil strokes look hand drawn, not jagged). */
+    private static function smooth(array $points, bool $closed): array
+    {
+        $n = count($points);
+        $out = [];
+        $at = fn (int $i) => $points[$closed ? ($i % $n + $n) % $n : max(0, min($n - 1, $i))];
+        $last = $closed ? $n : $n - 1;
+        for ($i = 0; $i < $last; $i++) {
+            [$p0, $p1, $p2, $p3] = [$at($i - 1), $at($i), $at($i + 1), $at($i + 2)];
+            $len = hypot($p2[0] - $p1[0], $p2[1] - $p1[1]);
+            $steps = max(1, min(12, (int) ceil($len / 6)));
+            for ($s = 0; $s < $steps; $s++) {
+                $t = $s / $steps;
+                $t2 = $t * $t;
+                $t3 = $t2 * $t;
+                $out[] = [
+                    0.5 * ((2 * $p1[0]) + (-$p0[0] + $p2[0]) * $t + (2 * $p0[0] - 5 * $p1[0] + 4 * $p2[0] - $p3[0]) * $t2 + (-$p0[0] + 3 * $p1[0] - 3 * $p2[0] + $p3[0]) * $t3),
+                    0.5 * ((2 * $p1[1]) + (-$p0[1] + $p2[1]) * $t + (2 * $p0[1] - 5 * $p1[1] + 4 * $p2[1] - $p3[1]) * $t2 + (-$p0[1] + 3 * $p1[1] - 3 * $p2[1] + $p3[1]) * $t3),
+                ];
+            }
+        }
+        if (! $closed) {
+            $out[] = $points[$n - 1];
+        }
+
+        return $out;
     }
 
     /* ---------------------------------------------------------------------

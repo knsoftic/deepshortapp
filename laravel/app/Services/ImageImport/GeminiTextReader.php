@@ -80,8 +80,12 @@ class GeminiTextReader extends AiTextReader
                 'align' => ['type' => 'STRING', 'enum' => ['left', 'center', 'right']],
                 'family' => ['type' => 'STRING', 'enum' => ['sans', 'serif', 'mono']],
                 'bold' => ['type' => 'BOOLEAN'],
+                'font' => ['type' => 'STRING'],
+                'free_font' => ['type' => 'STRING'],
+                'weight' => ['type' => 'INTEGER'],
+                'italic' => ['type' => 'BOOLEAN'],
             ],
-            'required' => ['text', 'x', 'y', 'w', 'h', 'align', 'family', 'bold'],
+            'required' => ['text', 'x', 'y', 'w', 'h', 'align', 'family', 'bold', 'font', 'free_font', 'weight', 'italic'],
         ];
 
         return [

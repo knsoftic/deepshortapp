@@ -49,7 +49,13 @@ class DesignSanitizer
             'letterSpacing' => ['float', -20, 200, 0],
             'uppercase' => ['bool', false],
             'wrap' => ['bool', false],
-            'fit' => ['enum', ['none', 'shrink'], 'none'],
+            // shrink: the whole text gets smaller to fit; values: only the typed values do
+            'fit' => ['enum', ['none', 'shrink', 'values'], 'none'],
+            // Styled parts (value of an input, currency, decimals, word after the amount, exact words)
+            'parts' => ['parts'],
+            // Extra stroke thickness in px (any font) and a slant in degrees (italic for fonts without one)
+            'thicken' => ['int', 0, 20, 0],
+            'slant' => ['int', 0, 30, 0],
             'strokeColor' => ['color', ''],
             'strokeWidth' => ['int', 0, 40, 0],
             'shadowColor' => ['color', ''],
@@ -68,6 +74,15 @@ class DesignSanitizer
             'radius' => ['int', 0, 2000, 0],
             'stroke' => ['color', ''],
             'strokeWidth' => ['int', 0, 500, 0],
+        ],
+        // Pen / pencil drawing: points are 0…1000 across and down the box (x1, y1, x2, y2, …)
+        'path' => [
+            'points' => ['points'],
+            'stroke' => ['color', '#111111'],
+            'strokeWidth' => ['int', 0, 500, 6],
+            'fill' => ['color', ''],
+            'closed' => ['bool', false],
+            'smooth' => ['bool', true],
         ],
         // bind: an image input the user may fill; empty = fixed image
         'image' => ['asset' => ['image', ''], 'bind' => ['key', '']] + self::PICTURE,
@@ -147,7 +162,55 @@ class DesignSanitizer
             'id' => is_numeric($value) && (int) $value > 0 ? (string) (int) $value : '',
             'group' => is_string($value) && preg_match('/^G[A-Za-z0-9]{1,12}$/', $value) ? $value : '',
             'key' => is_string($value) && preg_match('/^[a-z][a-z0-9_]{0,23}$/', $value) ? $value : '',
+            'parts' => self::parts($value),
+            'points' => self::points($value),
         };
+    }
+
+    /** Most styled parts one text layer can have. */
+    public const MAX_PARTS = 12;
+
+    /** @return list<array{target: string, font: string, size: float, color: string, dx: int, dy: int}> */
+    private static function parts(mixed $value): array
+    {
+        $parts = [];
+        foreach (array_slice(is_array($value) ? array_values($value) : [], 0, self::MAX_PARTS) as $raw) {
+            if (! is_array($raw)) {
+                continue;
+            }
+            $target = is_string($raw['target'] ?? null) ? $raw['target'] : '';
+            if (str_starts_with($target, 'text:')) {
+                $words = trim(self::string(substr($target, 5), 40));
+                if ($words === '') {
+                    continue;
+                }
+                $target = 'text:'.$words;
+            } elseif (! preg_match('/^value:[a-z][a-z0-9_]{0,23}$/', $target) && ! in_array($target, ['currency', 'decimals', 'after'], true)) {
+                continue;
+            }
+            $size = is_numeric($raw['size'] ?? null) ? (float) $raw['size'] : 0.0;
+            $parts[] = [
+                'target' => $target,
+                'font' => ($raw['font'] ?? '') === '' ? '' : self::value($raw['font'], ['font', '']),
+                'size' => $size > 0 ? round(max(4, min(1000, $size)), 2) : 0.0,
+                'color' => self::color($raw['color'] ?? ''),
+                'dx' => self::int($raw['dx'] ?? 0, -2000, 2000),
+                'dy' => self::int($raw['dy'] ?? 0, -2000, 2000),
+            ];
+        }
+
+        return $parts;
+    }
+
+    /** Drawing points: whole numbers 0…1000, in pairs, at most 2000 points. @return list<int> */
+    private static function points(mixed $value): array
+    {
+        $points = [];
+        foreach (array_slice(is_array($value) ? array_values($value) : [], 0, 4000) as $n) {
+            $points[] = self::int(is_numeric($n) ? $n : 0, 0, 1000);
+        }
+
+        return count($points) % 2 ? array_slice($points, 0, -1) : $points;
     }
 
     private static function int(mixed $value, int $min, int $max): int

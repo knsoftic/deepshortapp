@@ -47,6 +47,23 @@ return [
         'min_form_seconds' => 1,     // bots submit faster than humans
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Fonts (Template from an image, editor font menu)
+    |--------------------------------------------------------------------------
+    |
+    | match: find the exact font of each line when a design image is imported.
+    | download: fetch Google Fonts (free, open licence) on first use. The server needs
+    | to reach fonts.googleapis.com and fonts.gstatic.com; `php artisan deepshot:fonts --warm`
+    | downloads the commonly compared ones ahead of time.
+    |
+    */
+
+    'fonts' => [
+        'match' => (bool) env('DS_FONT_MATCH', true),
+        'download' => (bool) env('DS_FONT_DOWNLOAD', true),
+    ],
+
     // Plans, categories, site texts, themes and payment options are managed in the admin panel (database).
 
 ];

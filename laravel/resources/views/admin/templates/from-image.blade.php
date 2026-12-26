@@ -11,7 +11,7 @@
     <div class="page-head">
         <div>
             <h2>Template from an image</h2>
-            <p>Upload a design (an app screenshot, a card, a poster). Deep Shot finds the text, hides the old words and puts editable text in the same place, size and colour.</p>
+            <p>Upload a design (an app screenshot, a card, a poster). Deep Shot finds the text, hides the old words and puts editable text in the same place, size and colour — in the same font: each line is compared letter by letter with 1,900+ free Google Fonts (downloaded when first needed) and the fonts you uploaded. Paid fonts (e.g. Calibri, Helvetica) get their closest free twin; upload the font file for an exact match.</p>
         </div>
     </div>
 

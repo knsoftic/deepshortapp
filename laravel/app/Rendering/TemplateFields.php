@@ -47,33 +47,112 @@ class TemplateFields
 
     /** How a mobile number is shown (example for 03012345678). */
     public const PHONE_FORMATS = [
+        'plain' => '03012345678',
         'dash' => '0301-2345678',
         'space' => '0301 2345678',
-        'plain' => '03012345678',
+        'space3' => '0301 234 5678',
         'intl' => '+92 301 2345678',
         'intl_plain' => '+923012345678',
+        'intl_dash' => '+92-301-2345678',
+        'intl_zero' => '+92 0301 2345678',
     ];
 
-    /** PHP time formats for time inputs (label shows an example). */
+    /** Characters that may stand in for hidden digits. */
+    public const MASK_CHARS = ['*', 'x', 'X', '•', '#', '-'];
+
+    /** PHP time formats for time inputs (labels are made by formats()). */
     public const TIME_FORMATS = [
-        'h:i A' => '09:45 PM',
-        'g:i A' => '9:45 PM',
-        'h:i a' => '09:45 pm',
-        'H:i' => '21:45',
+        'h:i A' => '', 'g:i A' => '', 'h:i a' => '', 'g:i a' => '', 'h:iA' => '', 'g:iA' => '',
+        'h:i' => '12-hour, no AM/PM', 'g:i' => '12-hour, no AM/PM', 'h.i A' => '', 'H:i' => '24-hour', 'H.i' => '24-hour',
+        'custom' => 'Custom…',
     ];
 
     public const MAX_OPTIONS = 50;
 
-    /** PHP date formats the admin can choose for date inputs (label shows an example). */
+    /** PHP date formats the admin can choose for date inputs (labels are made by formats()). */
     public const DATE_FORMATS = [
-        'd M Y' => '24 Dec 2026',
-        'j F Y' => '24 December 2026',
-        'F j, Y' => 'December 24, 2026',
-        'd/m/Y' => '24/12/2026',
-        'm/d/Y' => '12/24/2026',
-        'Y-m-d' => '2026-12-24',
-        'l, j F Y' => 'Thursday, 24 December 2026',
+        'd M Y' => '', 'j M Y' => '', 'd M, Y' => '', 'j M, Y' => '', 'd-M-Y' => '', 'd F Y' => '', 'j F Y' => '',
+        'jS F Y' => '', 'jS M Y' => '', 'M d, Y' => '', 'M j, Y' => '', 'F d, Y' => '', 'F j, Y' => '', 'F jS, Y' => '',
+        'd/m/Y' => '', 'j/n/Y' => '', 'd/m/y' => '', 'd-m-Y' => '', 'd.m.Y' => '', 'm/d/Y' => '', 'n/j/Y' => '', 'm-d-Y' => '',
+        'Y-m-d' => '', 'Y/m/d' => '', 'D, d M Y' => '', 'D, M j, Y' => '', 'l, j F Y' => '', 'l, F j, Y' => '',
+        'd M' => '', 'M d' => '', 'M Y' => '', 'F Y' => '',
+        'custom' => 'Custom…',
     ];
+
+    /** Letter case of a formatted date or time ("24 DEC 2026"). */
+    public const CASES = ['' => 'As written', 'upper' => 'ALL CAPITALS', 'lower' => 'all small', 'title' => 'First Letter Of Each Word', 'sentence' => 'First letter only'];
+
+    /** Inputs whose letters can be made capital or small. */
+    public const CASE_TYPES = ['text', 'multiline', 'select', 'random_name', 'random_pick', 'date', 'time', 'random_time'];
+
+    /** Friendly pattern letters for custom formats → PHP date() letters (longest first). */
+    private const DATE_TOKENS = ['DDDD' => 'l', 'DDD' => 'D', 'Do' => 'jS', 'DD' => 'd', 'D' => 'j', 'MMMM' => 'F', 'MMM' => 'M', 'MM' => 'm', 'M' => 'n', 'YYYY' => 'Y', 'YY' => 'y'];
+
+    private const TIME_TOKENS = ['HH' => 'H', 'H' => 'G', 'hh' => 'h', 'h' => 'g', 'mm' => 'i', 'ss' => 's', 'A' => 'A', 'a' => 'a'];
+
+    /**
+     * The format choices with an example of each (date: Friday 4 December 2026, time: 9:05 PM),
+     * so the difference between "04" and "4" shows.
+     *
+     * @return array<string, string>
+     */
+    public static function formats(string $kind): array
+    {
+        $sample = $kind === 'date' ? Carbon::create(2026, 12, 4) : Carbon::create(2026, 12, 4, 21, 5);
+        $out = [];
+        foreach ($kind === 'date' ? self::DATE_FORMATS : self::TIME_FORMATS as $format => $note) {
+            $out[$format] = $format === 'custom' ? $note : $sample->format($format).($note !== '' ? " ({$note})" : '');
+        }
+
+        return $out;
+    }
+
+    /** The PHP format of a date or time input (its choice, or its own pattern). */
+    public static function phpFormat(array $field): string
+    {
+        $time = $field['type'] !== 'date';
+        $format = (string) ($field['format'] ?? '');
+        if ($format !== 'custom') {
+            return $format !== '' ? $format : ($time ? 'h:i A' : 'd M Y');
+        }
+
+        return self::fromPattern((string) ($field['pattern'] ?? ''), $time) ?: ($time ? 'h:i A' : 'd M Y');
+    }
+
+    /**
+     * "DD MMM, YYYY" → "d M, Y"; "hh:mm" → "h:i". Words in [brackets] stay as written,
+     * every other sign is kept as it is.
+     */
+    public static function fromPattern(string $pattern, bool $time): string
+    {
+        $tokens = $time ? self::TIME_TOKENS : self::DATE_TOKENS;
+        $out = '';
+        $i = 0;
+        $len = mb_strlen($pattern);
+        while ($i < $len) {
+            $c = mb_substr($pattern, $i, 1);
+            if ($c === '[' && ($end = mb_strpos($pattern, ']', $i)) !== false) {
+                foreach (mb_str_split(mb_substr($pattern, $i + 1, $end - $i - 1)) as $literal) {
+                    $out .= '\\'.$literal;
+                }
+                $i = $end + 1;
+
+                continue;
+            }
+            foreach ($tokens as $token => $php) {
+                if (mb_substr($pattern, $i, mb_strlen($token)) === $token) {
+                    $out .= $php;
+                    $i += mb_strlen($token);
+
+                    continue 2;
+                }
+            }
+            $out .= '\\'.$c;
+            $i++;
+        }
+
+        return $out;
+    }
 
     public const MAX_FIELDS = 30;
 
@@ -114,6 +193,21 @@ class TemplateFields
                 },
             ];
 
+            // Dates and times: own pattern ("DD MMM, YYYY", "hh:mm") and letter case ("DEC")
+            if (in_array($type, ['date', 'time', 'random_time'], true)) {
+                $pattern = trim(self::text($raw['pattern'] ?? '', 40));
+                if ($pattern !== '') {
+                    $field['pattern'] = $pattern;
+                }
+                if ($field['format'] === 'custom' && $pattern === '') {
+                    $field['format'] = $type === 'date' ? 'd M Y' : 'h:i A';
+                }
+            }
+            $case = $raw['case'] ?? '';
+            if (in_array($type, self::CASE_TYPES, true) && is_string($case) && $case !== '' && array_key_exists($case, self::CASES)) {
+                $field['case'] = $case;
+            }
+
             // Numbers: range (random), decimals, thousands commas, text before / after
             if ($type === 'number' || $type === 'random_number') {
                 $from = self::num($raw['from'] ?? null, 1000);
@@ -144,7 +238,11 @@ class TemplateFields
                 preg_match_all('/03\d\d/', $codes, $m);
                 $field['codes'] = array_slice(array_values(array_unique($m[0])), 0, 30);
                 $field['phone_format'] = array_key_exists($raw['phone_format'] ?? '', self::PHONE_FORMATS) ? $raw['phone_format'] : 'dash';
+                // Hidden digits: how many, how many stay visible at the end, and the sign shown instead
                 $field['mask'] = filter_var($raw['mask'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                $field['mask_char'] = in_array($raw['mask_char'] ?? '', self::MASK_CHARS, true) ? $raw['mask_char'] : '*';
+                $field['mask_count'] = max(1, min(9, (int) ($raw['mask_count'] ?? 3)));
+                $field['mask_keep'] = max(0, min(9 - $field['mask_count'], (int) ($raw['mask_keep'] ?? 4)));
             }
             if ($type === 'random_time') {
                 // Starting range like 09:10 – 09:50 (24-hour); each user can change it.
@@ -324,28 +422,60 @@ class TemplateFields
     private static function display(array $field, string $value): string
     {
         if ($field['type'] === 'date' && $value !== '' && ($date = self::date($value))) {
-            return $date->format($field['format']);
+            return self::lettersCase($date->format(self::phpFormat($field)), $field);
         }
         if ($field['type'] === 'random_phone' && $value !== '' && ($mobile = self::mobile($value))) {
-            [$code, $rest] = [substr($mobile, 0, 4), substr($mobile, 4)];
-            $rest = ($field['mask'] ?? false) ? '***'.substr($rest, 3) : $rest;
-
-            return match ($field['phone_format'] ?? 'dash') {
-                'space' => "{$code} {$rest}",
-                'plain' => $code.$rest,
-                'intl' => '+92 '.substr($code, 1).' '.$rest,
-                'intl_plain' => '+92'.substr($code, 1).$rest,
-                default => "{$code}-{$rest}",
-            };
+            return self::showMobile($mobile, $field);
         }
         if (($field['type'] === 'time' || $field['type'] === 'random_time') && $value !== '' && ($time = self::time($value))) {
-            return $time->format($field['format']);
+            return self::lettersCase($time->format(self::phpFormat($field)), $field);
         }
         if (($field['type'] === 'number' || $field['type'] === 'random_number') && $value !== '' && self::number($value) !== null) {
             return ($field['prefix'] ?? '').self::formatNumber($value, $field).($field['suffix'] ?? '');
         }
 
-        return $value;
+        return in_array($field['type'], self::CASE_TYPES, true) ? self::lettersCase($value, $field) : $value;
+    }
+
+    private static function lettersCase(string $text, array $field): string
+    {
+        return match ($field['case'] ?? '') {
+            'upper' => mb_strtoupper($text),
+            'lower' => mb_strtolower($text),
+            'title' => mb_convert_case(mb_strtolower($text), MB_CASE_TITLE),
+            'sentence' => mb_strtoupper(mb_substr(ltrim($text), 0, 1)).mb_strtolower(mb_substr(ltrim($text), 1)),
+            default => $text,
+        };
+    }
+
+    /**
+     * "03012345678" in the input's layout, with digits hidden when asked:
+     * hide 3 keep 4 → 0301-***5678, hide 4 keep 3 with x → 0301xxxx678.
+     */
+    public static function showMobile(string $mobile, array $field): string
+    {
+        $digits = str_split(substr($mobile, 1)); // 3012345678: the code without its 0, then 7 digits
+        if ($field['mask'] ?? false) {
+            $count = max(1, min(9, (int) ($field['mask_count'] ?? 3)));
+            $keep = max(0, min(9 - $count, (int) ($field['mask_keep'] ?? 4)));
+            $char = in_array($field['mask_char'] ?? '*', self::MASK_CHARS, true) ? $field['mask_char'] : '*';
+            for ($i = 10 - $keep - $count; $i < 10 - $keep; $i++) {
+                $digits[$i] = $char;
+            }
+        }
+        $code = implode('', array_slice($digits, 0, 3));
+        $rest = implode('', array_slice($digits, 3));
+
+        return match ($field['phone_format'] ?? 'dash') {
+            'plain' => "0{$code}{$rest}",
+            'space' => "0{$code} {$rest}",
+            'space3' => "0{$code} ".mb_substr($rest, 0, 3).' '.mb_substr($rest, 3),
+            'intl' => "+92 {$code} {$rest}",
+            'intl_plain' => "+92{$code}{$rest}",
+            'intl_dash' => "+92-{$code}-{$rest}",
+            'intl_zero' => "+92 0{$code} {$rest}",
+            default => "0{$code}-{$rest}",
+        };
     }
 
     /** 12500.5 → "12,500.50" with the input's decimals and thousands commas (-1 decimals: as typed). */
@@ -404,6 +534,12 @@ class TemplateFields
     public static function showTime(string $value, string $format): string
     {
         return ($time = self::time($value)) ? $time->format($format) : $value;
+    }
+
+    /** The format a date or time input's value is shown in, for the editor's preview of a pattern. */
+    public static function showSample(array $field): string
+    {
+        return self::display($field, $field['type'] === 'date' ? '2026-12-04' : '21:05');
     }
 
     /**

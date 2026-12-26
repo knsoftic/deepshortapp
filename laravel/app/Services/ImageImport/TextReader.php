@@ -12,7 +12,7 @@ interface TextReader
     public function available(): bool;
 
     /**
-     * @return array{blocked: bool, reason: string, items: list<array{text: string, x: int, y: int, w: int, h: int, align: string, family: string, bold: bool}>}
+     * @return array{blocked: bool, reason: string, items: list<array{text: string, x: int, y: int, w: int, h: int, align: string, family: string, bold: bool, font?: string, free_font?: string, weight?: ?int, italic?: ?bool}>}
      *         boxes in pixels of the given image
      */
     public function read(string $pngPath, int $width, int $height): array;

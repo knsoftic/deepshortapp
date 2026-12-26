@@ -333,7 +333,7 @@ textarea.ed-input { height: auto; padding: 7px 8px; resize: vertical; line-heigh
 .ed-seg button.is-on { background: var(--surface-3); color: var(--text) !important; box-shadow: var(--shadow); }
 .ui-light .ed-seg button.is-on { background: var(--surface); color: var(--primary) !important; }
 
-.ed-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: var(--ed-fs-sm); font-weight: 500; color: var(--text); cursor: pointer; }
+.ed-toggle { position: relative; display: inline-flex; align-items: center; gap: 8px; font-size: var(--ed-fs-sm); font-weight: 500; color: var(--text); cursor: pointer; }
 .ed-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .ed-toggle-track { position: relative; width: 30px; height: 18px; border-radius: 99px; background: var(--surface-3); flex-shrink: 0; transition: background .2s ease; }
 .ed-toggle-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 25%); transition: transform .2s ease; }
@@ -638,3 +638,36 @@ textarea.ed-input { height: auto; padding: 7px 8px; resize: vertical; line-heigh
 
 .ed-icon-btn.ed-danger:hover { color: #E5484D; background: rgba(229, 72, 77, 0.12); }
 .ed-checks { display: grid; gap: 6px; }
+
+/* 10. Fonts, styled parts, drawing tools, saved inputs ------------------------ */
+.ed-font-style { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px; margin-top: 4px; }
+.ed-style-btn { width: var(--ed-control-h); border: 0; border-radius: var(--ed-radius-sm); background: var(--surface-2); color: var(--muted) !important; font-size: var(--ed-fs-md) !important; cursor: pointer; }
+.ed-style-btn:hover { color: var(--text) !important; }
+.ed-style-btn.is-on { background: var(--primary-soft); color: var(--primary) !important; }
+.ed-more-fonts { margin-top: 4px; }
+.ed-gf { width: min(760px, 94vw); height: min(640px, 88vh); }
+.ed-gf .ed-picker-tools .input { flex: 1; }
+.ed-gf .ed-picker-tools select { width: auto; }
+.ed-gf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); align-content: start; gap: 6px; padding: 0 16px 16px; overflow-y: auto; }
+.ed-gf-item { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--ed-radius); background: var(--surface); text-align: left; cursor: pointer; }
+.ed-gf-item:hover { border-color: var(--primary); background: var(--primary-soft); }
+.ed-gf-item small { color: var(--muted); font-size: var(--ed-fs-xs); }
+
+.ed-part { display: grid; gap: 6px; margin-bottom: 6px; padding: 8px; border: 1px solid var(--border); border-radius: var(--ed-radius); background: var(--surface); }
+.ed-part-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+.ed-pipette { display: grid; place-items: center; }
+.ed-pipette:hover { background: var(--primary-soft); color: var(--primary) !important; }
+
+.ed-add-item.is-on { border-color: var(--primary); background: var(--primary-soft); }
+.ed-add-item.is-on svg { color: var(--primary); }
+.ed-draw-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.ed-draw-opts .ed-num { width: 110px; }
+.ed-stage.is-drawing .ed-overlay, .ed-stage.is-drawing .ed-box { cursor: crosshair !important; }
+.ed-stage.is-picking .ed-overlay, .ed-stage.is-picking .ed-box { cursor: copy !important; }
+.ed-draw-live { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ed-draw-live polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.ed-cover-box { border: 2px dashed #f59e0b !important; background: rgb(245 158 11 / 18%) !important; }
+
+.ed-saved-input { display: inline-flex; align-items: center; padding: 0; overflow: hidden; }
+.ed-saved-input button { padding: 2px 6px; border: 0; background: transparent; color: inherit !important; font: inherit !important; cursor: pointer; }
+.ed-saved-input .ed-chip-x:hover { background: var(--danger-soft); color: var(--danger) !important; }

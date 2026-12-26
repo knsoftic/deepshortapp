@@ -8,6 +8,7 @@ use App\Rendering\Fonts;
 use App\Rendering\TemplateRenderer;
 use App\Services\AssetFiles;
 use GdImage;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -109,12 +110,21 @@ class ImageToTemplate
                 'locked' => true,
             ]];
 
+            // Measure every line first, then find fonts longest line first (more letters, surer match;
+            // later lines then prefer the fonts already found, as designs use only a few)
+            $lines = [];
+            foreach ($items as $n => $item) {
+                $lines[$n] = $this->measure($item['x0'], $item['y0'], $item['x1'], $item['y1'], ! $read);
+            }
+            $fonts = $this->findFonts($items, $lines, $read);
+
             $count = 0;
-            foreach ($items as $item) {
-                $line = $this->measure($item['x0'], $item['y0'], $item['x1'], $item['y1'], ! $read);
+            foreach ($items as $n => $item) {
+                $line = $lines[$n];
                 if ($line === null) {
                     continue;
                 }
+                $line['font'] = $fonts[$n] ?? null;
                 $count++;
                 $group = 'G'.Str::random(8);
                 $text = trim((string) ($item['text'] ?? ''));
@@ -423,7 +433,8 @@ class ImageToTemplate
                 }
             }
             $box = $hit ?? ['x0' => $wx0, 'y0' => $wy0, 'x1' => $wx1, 'y1' => $wy1];
-            $items[] = $box + ['parts' => 2, 'text' => $word['text'], 'align' => $word['align'], 'family' => $word['family'], 'bold' => $word['bold']];
+            $items[] = $box + ['parts' => 2, 'text' => $word['text'], 'align' => $word['align'], 'family' => $word['family'], 'bold' => $word['bold'],
+                'font' => $word['font'] ?? '', 'free_font' => $word['free_font'] ?? '', 'weight' => $word['weight'] ?? null, 'italic' => $word['italic'] ?? null];
         }
 
         return $items;
@@ -536,7 +547,26 @@ class ImageToTemplate
         sort($strokes);
         $stroke = $strokes ? $strokes[intdiv(count($strokes), 2)] : 1;
 
+        // The letters alone, black on white, in FontMatcher's comparison box
+        $iw = $tx1 - $tx0 + 1;
+        $ih = $ty1 - $ty0 + 1;
+        $step = max(1, (int) ceil(sqrt($iw * $ih / 250000)));
+        $ink = imagecreatetruecolor(max(1, intdiv($iw, $step)), max(1, intdiv($ih, $step)));
+        $full = max(1.0, 0.85 * $maxD - 6);
+        for ($y = 0; $y < imagesy($ink); $y++) {
+            for ($x = 0; $x < imagesx($ink); $x++) {
+                $g = (int) round(255 * (1 - min(1.0, max(0.0, (($dist[$ty0 + $y * $step][$tx0 + $x * $step] ?? 0) - 6) / $full))));
+                imagesetpixel($ink, $x, $y, ($g << 16) | ($g << 8) | $g);
+            }
+        }
+        [$nw, $nh] = FontMatcher::boxSize($iw, $ih);
+        $cov = imagecreatetruecolor($nw, $nh);
+        imagecopyresampled($cov, $ink, 0, 0, 0, 0, $nw, $nh, imagesx($ink), imagesy($ink));
+        imagefilter($cov, IMG_FILTER_GAUSSIAN_BLUR);
+        unset($ink);
+
         return [
+            'target' => ['cov' => $cov, 'nw' => $nw, 'nh' => $nh, 'w' => $iw, 'above' => $capH, 'below' => max(0, $ty1 - $baseline), 'bold' => $stroke / $capH >= 0.17],
             'x0' => $tx0, 'y0' => $ty0, 'x1' => $tx1, 'y1' => $ty1,
             'baseline' => $baseline,
             'capH' => $capH,
@@ -599,12 +629,48 @@ class ImageToTemplate
         return [$patch, $x0, $y0];
     }
 
+    /**
+     * The font of every line whose words are known (see FontMatcher). Lines it cannot tell
+     * (one letter, placeholders) keep the simple choice made in textLayer().
+     *
+     * @return array<int, string> item index => font key
+     */
+    private function findFonts(array $items, array $lines, bool $known): array
+    {
+        if (! $known || ! config('deepshot.fonts.match', true)) {
+            return [];
+        }
+        $order = array_keys(array_filter($lines));
+        usort($order, fn ($a, $b) => mb_strlen(trim((string) ($items[$b]['text'] ?? ''))) <=> mb_strlen(trim((string) ($items[$a]['text'] ?? ''))));
+
+        $matcher = new FontMatcher;
+        $fonts = [];
+        foreach ($order as $n) {
+            $text = trim((string) ($items[$n]['text'] ?? ''));
+            $line = $lines[$n];
+            if ($text === '' || ! isset($line['target'])) {
+                continue;
+            }
+            try {
+                $found = $matcher->match($text, $line['target'], $items[$n]);
+            } catch (\Throwable $e) {
+                Log::warning('Image import: font match failed', ['error' => $e->getMessage()]);
+                $found = null;
+            }
+            if ($found !== null) {
+                $fonts[$n] = $found['key'];
+            }
+        }
+
+        return $fonts;
+    }
+
     /** Editable text layer sized so its letters sit where the old ones were. */
     private function textLayer(array $l, array $item, string $text, bool $known): array
     {
         $family = in_array($item['family'] ?? '', ['sans', 'serif', 'mono'], true) ? $item['family'] : 'sans';
         $bold = is_bool($item['bold'] ?? null) ? $item['bold'] : $l['bold'];
-        $font = $family.($bold ? '-bold' : '');
+        $font = ($l['font'] ?? '') ?: $family.($bold ? '-bold' : '');
         $path = Fonts::path($font);
 
         // Size: the letter height above the baseline must match
@@ -733,7 +799,7 @@ class ImageToTemplate
      *
      * @return array{0: \Closure(int, int): array{0: float, 1: float, 2: float}, 1: float}
      */
-    private function backdrop(GdImage $im, int $x0, int $y0, int $x1, int $y1): array
+    public static function backdrop(GdImage $im, int $x0, int $y0, int $x1, int $y1): array
     {
         $w = $x1 - $x0 + 1;
         $h = $y1 - $y0 + 1;

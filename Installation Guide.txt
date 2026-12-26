@@ -258,6 +258,16 @@ CONTENTS
   and a once-per-minute cron job. Edit its paths (HOME_DIR, PHP) for your
   account before using it.
 
+  Fonts (Template from an image, editor "More fonts"): free Google Fonts
+  are downloaded the first time they are needed, so the server must be
+  able to reach fonts.googleapis.com and fonts.gstatic.com (most hosts
+  can). To fetch the ones the importer compares first, once:
+      cd ~/deepshot/laravel && php artisan deepshot:fonts --warm
+  Refresh the list of families now and then (optional):
+      php artisan deepshot:fonts --catalog
+  No internet on the server? Set DS_FONT_DOWNLOAD=false in .env: the
+  importer then uses the built-in and uploaded fonts only.
+
 
 ---------------------------------------------------------------------
 9. BACKUPS

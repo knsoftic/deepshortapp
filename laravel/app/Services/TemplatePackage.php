@@ -113,6 +113,7 @@ class TemplatePackage
                 'kind' => $a->kind,
                 'name' => $a->name,
                 'size' => $a->size,
+                'source' => $a->source,
                 'file' => "assets/{$a->id}.".(pathinfo($a->path, PATHINFO_EXTENSION) ?: 'bin'),
             ])->values()->all();
 
@@ -196,6 +197,12 @@ class TemplatePackage
             }
             if (preg_match('/^asset:(\d+)$/', (string) ($layer['font'] ?? ''), $m)) {
                 $ids[] = (int) $m[1];
+            }
+            // Fonts of styled parts inside a text
+            foreach ((array) ($layer['parts'] ?? []) as $part) {
+                if (is_array($part) && preg_match('/^asset:(\d+)$/', (string) ($part['font'] ?? ''), $m)) {
+                    $ids[] = (int) $m[1];
+                }
             }
         }
 
@@ -412,7 +419,14 @@ class TemplatePackage
             }
 
             try {
-                return [AssetFiles::store($tmp, basename($name), (string) ($item['name'] ?? '')), true];
+                $asset = AssetFiles::store($tmp, basename($name), (string) ($item['name'] ?? ''));
+                // A Google font keeps its family / weight / italic, so the editor groups it and it is not downloaded twice
+                $source = (string) ($item['source'] ?? '');
+                if ($asset->isFont() && preg_match('/^google:[A-Za-z0-9 .\'&+-]{1,80}:[1-9]00:[01]$/', $source) && ! Asset::where('source', $source)->exists()) {
+                    $asset->update(['source' => $source]);
+                }
+
+                return [$asset, true];
             } catch (ValidationException) {
                 return [null, false]; // a broken or unsupported file is skipped, the rest still imports
             }
@@ -615,6 +629,11 @@ class TemplatePackage
             }
             if (preg_match('/^asset:(\d+)$/', (string) ($layer['font'] ?? ''), $m)) {
                 $layers[$i]['font'] = isset($map[$m[1]]) ? 'asset:'.$map[$m[1]] : 'sans';
+            }
+            foreach ((array) ($layer['parts'] ?? []) as $j => $part) {
+                if (is_array($part) && preg_match('/^asset:(\d+)$/', (string) ($part['font'] ?? ''), $m)) {
+                    $layers[$i]['parts'][$j]['font'] = isset($map[$m[1]]) ? 'asset:'.$map[$m[1]] : '';
+                }
             }
         }
 

@@ -220,6 +220,8 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::get('/templates/{template}/export', 'export')->name('templates.export');
     });
 
+    Route::get('/fonts/google', [\App\Http\Controllers\Admin\FontController::class, 'google'])->name('fonts.google');
+    Route::post('/fonts/google', [\App\Http\Controllers\Admin\FontController::class, 'add'])->middleware('throttle:60,1,admin.fonts.add')->name('fonts.add');
     Route::get('/templates/from-image', [TemplateImageController::class, 'create'])->name('templates.from-image');
     Route::post('/templates/from-image', [TemplateImageController::class, 'store'])->middleware('throttle:20,1,admin.templates.from-image.store')->name('templates.from-image.store');
 
@@ -229,6 +231,7 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::get('/templates/{template}/versions/{version}', 'version')->name('templates.version');
         Route::post('/palette', 'savePalette')->name('palette');
         Route::post('/brand-fonts', 'saveBrandFonts')->name('brand-fonts');
+        Route::post('/saved-inputs', 'saveSavedInputs')->name('saved-inputs');
         Route::get('/templates/create', 'create')->name('templates.create');
         Route::post('/templates', 'store')->name('templates.store');
         Route::post('/templates/reorder', 'reorder')->name('templates.reorder');
@@ -236,6 +239,7 @@ Route::middleware(['auth', 'device.session', 'admin'])->prefix('admin')->name('a
         Route::put('/templates/{template}', 'update')->name('templates.update');
         Route::post('/templates/{template}/preview', 'preview')->middleware('throttle:300,1,admin.templates.preview')->name('templates.preview');
         Route::post('/templates/{template}/variant', 'variant')->name('templates.variant');
+        Route::post('/templates/{template}/cover', 'cover')->middleware('throttle:60,1,admin.templates.cover')->name('templates.cover');
         Route::post('/templates/{template}/duplicate', 'duplicate')->name('templates.duplicate');
         Route::get('/templates/{template}/details', 'details')->name('templates.details');
         Route::put('/templates/{template}/details', 'saveDetails')->middleware('throttle:60,1,admin.templates.details')->name('templates.details.save');
